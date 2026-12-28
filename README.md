@@ -1,0 +1,1 @@
+# LaunchBox No-Intro Renamer
