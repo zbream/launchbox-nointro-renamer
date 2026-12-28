@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>NoIntroRenamer</RootNamespace></PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="NoIntroRenamer.Core.Tests" /></ItemGroup>
+</Project>

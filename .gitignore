@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+artifacts/
+*.user
+.vs/
+
+# Local LaunchBox test copy (contains ROMs, never commit)
+.sandbox/
+
+# Per-machine settings
+mise.local.toml
+Directory.Build.local.props

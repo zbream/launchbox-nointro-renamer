@@ -1,0 +1,16 @@
+# Older versions run the .NET in Program Files instead of the one below, and fail
+min_version = { soft = "2026.12.21" }
+
+[settings]
+dotnet.isolated = true # give this project its own SDK instead of sharing one folder
+
+[tools]
+dotnet = "10.0.405" # LaunchBox 14.1 runs on .NET 10, so stay on 10.x
+
+[tasks.test]
+description = "Run all tests"
+run = "dotnet test -c Release"
+
+[tasks.package]
+description = "Build artifacts/NoIntroRenamer.zip, ready to extract into LaunchBox's Plugins folder"
+run = "dotnet build src/Plugin -c Release -t:Package"

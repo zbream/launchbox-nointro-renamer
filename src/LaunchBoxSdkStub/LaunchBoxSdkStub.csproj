@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compile-time stand-in for LaunchBox's own SDK, which can't be redistributed. Never shipped: LaunchBox supplies the real one. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Unbroken.LaunchBox.Plugins</AssemblyName>
+    <AssemblyVersion>14.1.0.0</AssemblyVersion>
+  </PropertyGroup>
+</Project>

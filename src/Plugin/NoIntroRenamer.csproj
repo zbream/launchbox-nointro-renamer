@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>NoIntroRenamer.Plugin</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <InternalsVisibleTo Include="NoIntroRenamer.Plugin.Tests" />
+    <ProjectReference Include="../Core/NoIntroRenamer.Core.csproj" />
+    <ProjectReference Include="../LaunchBoxSdkStub/LaunchBoxSdkStub.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!-- The zip holds one NoIntroRenamer folder, so it can be extracted straight into LaunchBox\Plugins. -->
+  <Target Name="Package" DependsOnTargets="Build">
+    <PropertyGroup>
+      <ArtifactsFolder>$(MSBuildThisFileDirectory)../../artifacts/</ArtifactsFolder>
+      <StagingFolder>$(ArtifactsFolder)staging/</StagingFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginFile Include="$(OutDir)NoIntroRenamer.dll;$(OutDir)NoIntroRenamer.Core.dll;$(OutDir)NoIntroRenamer.deps.json" />
+    </ItemGroup>
+    <RemoveDir Directories="$(StagingFolder)" />
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(StagingFolder)NoIntroRenamer" />
+    <ZipDirectory SourceDirectory="$(StagingFolder)" DestinationFile="$(ArtifactsFolder)NoIntroRenamer.zip" Overwrite="true" />
+  </Target>
+</Project>

@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LaunchBoxSdkStub/LaunchBoxSdkStub.csproj" />
+  </Folder>
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/NoIntroRenamer.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Plugin/">
+    <Project Path="src/Plugin/NoIntroRenamer.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Core.Tests/">
+    <Project Path="tests/Core.Tests/NoIntroRenamer.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Plugin.Tests/">
+    <Project Path="tests/Plugin.Tests/NoIntroRenamer.Plugin.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Identify/Identify.csproj" />
+  </Folder>
+</Solution>
