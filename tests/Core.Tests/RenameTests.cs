@@ -7,6 +7,7 @@ public sealed class RenameTests : TestFiles
 {
     private const string NewName = "Game, The (USA)";
     private static readonly byte[] Rom = Random(2048);
+    private static readonly byte[] Hack = Random(3000);
     private static readonly byte[] SaveData = [1, 2, 3];
     private EmulatorInfo NoSaveFolders => new(At("no-emulator/emulator.exe"), ExtractsZips: false);
 
@@ -218,6 +219,106 @@ public sealed class RenameTests : TestFiles
         Assert.Equal(PlanStatus.CannotRename, plan.Status);
     }
 
+    // ---------- Hacks ----------
+
+    [Fact]
+    public void Marks_an_unknown_rom_as_a_hack_with_its_saves()
+    {
+        var emulator = Emulator("snes9x.exe");
+        Save("emu/Saves/Old.srm", SaveData);
+        Save("roms/Old-1.pcm", SaveData);
+        Rename(PlanAsHack(Zip("roms/Old.zip", ("Inside.smc", Hack)), emulator));
+
+        Assert.Equal(["Old [Hack]-1.pcm", "Old [Hack].zip"], FilesIn("roms"));
+        Assert.Equal(["Old [Hack].srm"], FilesIn("emu/Saves"));
+        var (innerName, contents) = ReadZip("roms/Old [Hack].zip");
+        Assert.Equal("Old [Hack].smc", innerName);
+        Assert.Equal(Hack, contents);
+        Assert.Equal(PlanStatus.AlreadyCorrect, MakePlan(At("roms/Old [Hack].zip"), emulator).Status);
+    }
+
+    [Fact]
+    public void Fixes_the_inside_of_a_zip_already_marked_as_a_hack()
+    {
+        Rename(MakePlan(Zip("roms/Old [Hack].zip", ("Inside.smc", Hack))));
+        Assert.Equal("Old [Hack].smc", ReadZip("roms/Old [Hack].zip").Name);
+    }
+
+    [Fact]
+    public void A_known_release_wrongly_marked_as_a_hack_gets_its_own_name()
+    {
+        Rename(MakePlan(Save("roms/Old [Hack].sfc", Rom)));
+        Assert.Equal([$"{NewName}.sfc"], FilesIn("roms"));
+    }
+
+    [Fact]
+    public void Only_unknown_roms_can_be_marked_as_hacks()
+    {
+        Assert.Null(MakePlan(Save("roms/Old.7z", Hack)).IsHack);
+        Assert.Null(MakePlan(At("roms/missing.sfc")).IsHack);
+        Assert.Null(MakePlan(Save("roms/setup.exe", Hack), new EmulatorInfo(null, false)).IsHack);
+        Save($"roms/{NewName}.sfc", [7]);
+        Assert.Null(MakePlan(Save("roms/Old.sfc", Rom)).IsHack);
+    }
+
+    [Theory]
+    [InlineData("Old [Hack]", "Old")]
+    [InlineData("Old [hack] (v1.2)", "Old (v1.2)")]
+    [InlineData("[Hack] Old", "Old")]
+    public void Unmarks_a_hack_with_its_saves(string marked, string expected)
+    {
+        var emulator = Emulator("snes9x.exe");
+        Save($"emu/Saves/{marked}.srm", SaveData);
+        var planner = new RenamePlanner(Pack((NewName, Rom)));
+        var current = planner.Plan(Zip($"roms/{marked}.zip", ($"{marked}.smc", Hack)), emulator, []);
+        Assert.Equal((PlanStatus.AlreadyCorrect, true), (current.Status, current.IsHack));
+
+        Rename(planner.PlanHack(current, false, emulator, []));
+
+        Assert.Equal([$"{expected}.zip"], FilesIn("roms"));
+        Assert.Equal($"{expected}.smc", ReadZip($"roms/{expected}.zip").Name);
+        Assert.Equal([$"{expected}.srm"], FilesIn("emu/Saves"));
+        Assert.False(MakePlan(At($"roms/{expected}.zip"), emulator).IsHack);
+    }
+
+    [Theory]
+    [InlineData("Old", PlanStatus.CannotRename, PlanStatus.Ready)]
+    [InlineData("Old [Hack]", PlanStatus.AlreadyCorrect, PlanStatus.Ready)]
+    public void Changing_your_mind_about_a_hack_gives_the_same_plans_again(string name, PlanStatus before, PlanStatus switched)
+    {
+        var planner = new RenamePlanner(Pack((NewName, Rom)));
+        var plan = planner.Plan(Zip($"roms/{name}.zip", ($"{name}.smc", Hack)), NoSaveFolders, []);
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(before, plan.Status);
+            plan = planner.PlanHack(plan, !plan.IsHack!.Value, NoSaveFolders, []);
+            Assert.Equal(switched, plan.Status);
+            plan = planner.PlanHack(plan, !plan.IsHack!.Value, NoSaveFolders, []);
+        }
+        Assert.Equal(before, plan.Status);
+    }
+
+    [Fact]
+    public void Refuses_a_hack_name_that_is_taken()
+    {
+        Save("roms/Old [Hack].sfc", [7]);
+        Assert.Equal(PlanStatus.CannotRename, PlanAsHack(Save("roms/Old.sfc", Hack)).Status);
+    }
+
+    [Fact]
+    public void Marking_a_hack_leaves_files_just_renamed_for_another_game_alone()
+    {
+        var planner = new RenamePlanner(Pack((NewName, Rom)));
+        var hack = Zip($"roms/{NewName}.zip", ("Inside.smc", Hack));
+        var original = Save("roms/Old.sfc", Rom);
+        var unknown = planner.Plan(hack, NoSaveFolders, [original]);
+        Rename(planner.Plan(original, NoSaveFolders, [hack]));
+
+        Rename(planner.PlanHack(unknown, true, NoSaveFolders, [original]));
+
+        Assert.Equal([$"{NewName} [Hack].zip", $"{NewName}.sfc"], FilesIn("roms"));
+    }
+
     // ---------- Never overwriting ----------
 
     [Theory]
@@ -286,6 +387,12 @@ public sealed class RenameTests : TestFiles
 
     private RenamePlan MakePlan(string rom, EmulatorInfo? emulator = null, string[]? others = null) =>
         new RenamePlanner(Pack((NewName, Rom))).Plan(rom, emulator ?? NoSaveFolders, others ?? []);
+
+    private RenamePlan PlanAsHack(string rom, EmulatorInfo? emulator = null)
+    {
+        var planner = new RenamePlanner(Pack((NewName, Rom)));
+        return planner.PlanHack(planner.Plan(rom, emulator ?? NoSaveFolders, []), true, emulator ?? NoSaveFolders, []);
+    }
 
     private RenamePlan PlanWithSave()
     {

@@ -38,6 +38,7 @@ These explain the rules in `SaveFiles.cs` and `RenamePlanner.cs`. The code never
 - **Only the pack's `No-Intro` folder is used.** The `Unofficial` lists made Super Mario 64 and Mario Kart 64 ambiguous, because they include Wii U versions with identical contents.
 - **Every file sharing the ROM's name is renamed, whatever its type.** The owner rejected a list of known save types. `IsSave` only decides whether to show a warning.
 - **Zips are rebuilt with .NET, not LaunchBox's bundled 7-Zip.** 7-Zip's rename command reports success even when it matched nothing.
+- **Only unrecognized ROMs get the "Add [Hack]" and "Remove [Hack]" buttons.** The other reasons for not renaming, such as a name conflict or a `.7z` file, don't suggest a hack.
 - **Discs aren't supported.** Retail discs are in Redump, not No-Intro. Compressed formats such as `.gcz` would need unpacking to hash, many Wii copies have had data removed so can never match, and `.cue` files list other files by name.
 
 ## Checking changes

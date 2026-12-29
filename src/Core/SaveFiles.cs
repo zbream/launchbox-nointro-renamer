@@ -53,8 +53,9 @@ public static partial class SaveFiles
     [GeneratedRegex(@"[0-9A-F]{32}(\\|$)", RegexOptions.IgnoreCase)]
     private static partial Regex ChecksumFolder();
 
-    // One or two extensions (".state.auto"), or VisualBoyAdvance's numbered states ("Game1.sgm").
-    [GeneratedRegex(@"^((\.[^.\s]+){1,2}|\d{1,2}\.sgm)$", RegexOptions.IgnoreCase)]
+    // One or two extensions (".state.auto"), VisualBoyAdvance's numbered states ("Game1.sgm"), or the music tracks
+    // of a SNES hack with added music ("Game-1.pcm").
+    [GeneratedRegex(@"^((\.[^.\s]+){1,2}|\d{1,2}\.sgm|-\d+\.pcm)$", RegexOptions.IgnoreCase)]
     private static partial Regex EndingPattern();
 
     [GeneratedRegex(@"\.(sav|srm|sgm|dsv|ds\d|dst|eep|sra|fla|mpk|rtc|sa1|state\d*|state\.auto|fc[0-9s]|st\d|gs\d|\d{3})$", RegexOptions.IgnoreCase)]

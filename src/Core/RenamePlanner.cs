@@ -29,11 +29,19 @@ public sealed record RenamePlan(string RomPath, PlanStatus Status, string Messag
     public bool? HasSaves { get; init; }
 
     public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// Whether this plan leaves an unknown ROM marked as a hack. <see cref="RenamePlanner.PlanHack"/> can switch it.
+    /// Null when that doesn't apply, such as for a known release.
+    /// </summary>
+    public bool? IsHack { get; init; }
 }
 
 public sealed class RenamePlanner(RomIdentifier identifier)
 {
     public const string NoSavesWarning = "No matching saves found. You may need to rename them yourself.";
+
+    public const string HackTag = "[Hack]";
 
     // Paths that earlier games in this batch will use, so two copies of a game can't both take the name.
     private readonly HashSet<string> _taken = new(StringComparer.OrdinalIgnoreCase);
@@ -46,19 +54,56 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         if (emulator.ExePath is null) return new(romPath, PlanStatus.CannotRename, "This game doesn't use an emulator.");
 
         var found = identifier.Identify(romPath, cancel);
-        if (found.Status != IdentifyStatus.Matched) return new(romPath, PlanStatus.CannotRename, found.Explanation);
+        if (found.Status == IdentifyStatus.Matched) return PlanName(romPath, found.InnerName, found.Names[0], emulator, otherRoms);
 
-        var name = found.Names[0];
+        var plan = new RenamePlan(romPath, PlanStatus.CannotRename, found.Explanation) { InnerName = found.InnerName };
+        if (found.Status != IdentifyStatus.NotRecognised) return plan;
+        plan = plan with { IsHack = false };
+        return HasTag(plan) ? PlanHack(plan, true, emulator, otherRoms) : plan;
+    }
+
+    /// <summary>Plans for an unknown ROM to have <see cref="HackTag"/> in its name, or not to.</summary>
+    /// <param name="current">The ROM's plan until now, which this replaces.</param>
+    public RenamePlan PlanHack(RenamePlan current, bool isHack, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms)
+    {
+        if (current.Status == PlanStatus.Ready) _taken.ExceptWith(Moves(current).Select(m => m.To));
+
+        var name = Path.GetFileNameWithoutExtension(current.RomPath);
+        if (!isHack && !HasTag(current))
+        {
+            var explanation = new IdentifyResult(IdentifyStatus.NotRecognised, []).Explanation;
+            return new(current.RomPath, PlanStatus.CannotRename, explanation) { InnerName = current.InnerName, IsHack = false };
+        }
+        if (!isHack) name = WithoutTag(name);
+        else if (!HasTag(current)) name = $"{name} {HackTag}";
+        return PlanName(current.RomPath, current.InnerName, name, emulator, otherRoms) with { IsHack = isHack };
+    }
+
+    private static bool HasTag(RenamePlan plan)
+    {
+        var name = Path.GetFileNameWithoutExtension(plan.RomPath);
+        return WithoutTag(name) is { Length: > 0 } rest && rest != name;
+    }
+
+    private static string WithoutTag(string name) => name
+        .Replace($" {HackTag}", "", StringComparison.OrdinalIgnoreCase)
+        .Replace(HackTag, "", StringComparison.OrdinalIgnoreCase).TrimStart();
+
+    private static IEnumerable<FileMove> Moves(RenamePlan plan) => plan.Companions.Prepend(new FileMove(plan.RomPath, plan.NewRomPath));
+
+    private RenamePlan PlanName(
+        string romPath, string? innerName, string name, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms)
+    {
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             return new(romPath, PlanStatus.CannotRename, $"Windows doesn't allow the name \"{name}\".");
 
         var folder = Path.GetDirectoryName(romPath)!;
         var newRomPath = Path.Combine(folder, name + Path.GetExtension(romPath));
-        var newInnerName = found.InnerName is null ? null : name + Path.GetExtension(found.InnerName);
-        if (newInnerName == found.InnerName) newInnerName = null;
+        var newInnerName = innerName is null ? null : name + Path.GetExtension(innerName);
+        if (newInnerName == innerName) newInnerName = null;
 
         var warnings = new List<string>();
-        var (companions, correct, usesChecksums) = FindCompanions(romPath, found.InnerName, name, emulator, otherRoms, warnings);
+        var (companions, correct, usesChecksums) = FindCompanions(romPath, innerName, name, emulator, otherRoms, warnings);
         var foundSave = companions.Select(c => c.From).Concat(correct).Any(SaveFiles.IsSave);
         bool? hasSaves = !foundSave && usesChecksums ? null : foundSave;
 
@@ -66,7 +111,7 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         {
             return new(romPath, PlanStatus.AlreadyCorrect, "Already has its standard name.")
             {
-                InnerName = found.InnerName, CorrectCompanions = correct, HasSaves = hasSaves,
+                InnerName = innerName, CorrectCompanions = correct, HasSaves = hasSaves,
             };
         }
 
@@ -83,12 +128,12 @@ public sealed class RenamePlanner(RomIdentifier identifier)
 
         return new(romPath, PlanStatus.Ready, "Can be renamed.")
         {
-            NewRomPath = newRomPath, InnerName = found.InnerName, NewInnerName = newInnerName, Companions = companions,
+            NewRomPath = newRomPath, InnerName = innerName, NewInnerName = newInnerName, Companions = companions,
             CorrectCompanions = correct, HasSaves = hasSaves, Warnings = warnings,
         };
     }
 
-    private static (List<FileMove> Moves, List<string> Correct, bool UsesChecksums) FindCompanions(
+    private (List<FileMove> Moves, List<string> Correct, bool UsesChecksums) FindCompanions(
         string romPath, string? innerName, string newName, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms, List<string> warnings)
     {
         var romName = Path.GetFileNameWithoutExtension(romPath);
@@ -101,7 +146,8 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         var (emulatorFiles, usesChecksums) = SaveFiles.InEmulatorFolder(emulator.ExePath);
         var files = Directory.EnumerateFiles(Path.GetDirectoryName(romPath)!)
             .Where(f => !f.Equals(romPath, StringComparison.OrdinalIgnoreCase) && !roms.Contains(f))
-            .Concat(emulatorFiles).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            .Concat(emulatorFiles).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(f => !_taken.Contains(f)).ToList(); // already renamed for another game
 
         var matches = new List<(string OldName, FileMove Move)>();
         foreach (var oldName in oldNames)

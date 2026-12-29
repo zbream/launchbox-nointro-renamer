@@ -13,6 +13,11 @@ public sealed class PlanRow(string title, RenamePlan plan) : INotifyPropertyChan
 
     public string Title => title;
     public RenamePlan Plan => plan;
+
+    /// <summary>What the button beside it says, or null for no button.</summary>
+    public string? HackAction => _outcome is not null || plan.IsHack is not { } isHack ? null
+        : $"{(isHack ? "Remove" : "Add")} {RenamePlanner.HackTag}";
+
     public bool CanSelect => plan.Status == PlanStatus.Ready && _outcome is null;
     public IReadOnlyList<FolderFiles> Folders { get; } = ListFiles(plan);
 
@@ -55,6 +60,7 @@ public sealed class PlanRow(string title, RenamePlan plan) : INotifyPropertyChan
             _outcome = value;
             PropertyChanged?.Invoke(this, new(nameof(Outcome)));
             PropertyChanged?.Invoke(this, new(nameof(CanSelect)));
+            PropertyChanged?.Invoke(this, new(nameof(HackAction)));
         }
     }
 

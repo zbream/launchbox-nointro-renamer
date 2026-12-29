@@ -10,12 +10,13 @@
       <Setter Property="Foreground" Value="#E8EAED" />
       <Setter Property="Background" Value="#39414C" />
       <Setter Property="MinWidth" Value="96" />
+      <Setter Property="Padding" Value="14,7" />
       <Setter Property="Margin" Value="8,0,0,0" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"
-                    CornerRadius="3" Padding="14,7">
+                    CornerRadius="3" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
@@ -117,6 +118,8 @@
           <DockPanel Margin="12,6">
             <CheckBox DockPanel.Dock="Left" Width="26" Margin="0,2,0,0" VerticalAlignment="Top"
                       IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Title}" />
+            <Button x:Name="Hack" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource Action}" Padding="10,4"
+                    Content="{Binding HackAction}" Click="OnToggleHack" />
             <StackPanel>
               <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="Bold" />
               <ItemsControl ItemsSource="{Binding Folders}" Focusable="False">
@@ -136,6 +139,11 @@
               <TextBlock Text="{Binding Outcome}" Style="{StaticResource Optional}" Foreground="#7FD1A0" />
             </StackPanel>
           </DockPanel>
+          <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HackAction}" Value="{x:Null}">
+              <Setter TargetName="Hack" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </DataTemplate.Triggers>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>

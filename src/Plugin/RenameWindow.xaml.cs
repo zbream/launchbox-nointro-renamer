@@ -13,8 +13,10 @@ public partial class RenameWindow : Window
     private readonly string _lists;
     private readonly RenameLog _log;
     private readonly CancellationTokenSource _closing = new();
-    private List<PlanRow> _rows = [];
+    private readonly List<PlanRow> _rows = [];
+    private RenamePlanner? _planner;
     private bool _renaming;
+    private string? _result; // of the last rename
 
     public RenameWindow(Library library, IReadOnlyList<RomRequest> roms, string lists, RenameLog log)
     {
@@ -34,8 +36,7 @@ public partial class RenameWindow : Window
         try
         {
             var rows = await Task.Run(() => MakeRows(progress, _closing.Token));
-            _rows = [.. rows.OrderBy(r => r.Group)];
-            foreach (var group in _rows.GroupBy(r => r.Group)) _ = new RowSection(group.Key, [.. group]);
+            _rows.AddRange(rows.OrderBy(r => r.Group));
             foreach (var row in _rows) row.PropertyChanged += (_, _) => UpdateRenameButton();
         }
         catch (OperationCanceledException) { return; }
@@ -45,20 +46,33 @@ public partial class RenameWindow : Window
             return;
         }
 
+        MakeSections();
         var view = new ListCollectionView(_rows);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PlanRow.Section)));
         Rows.ItemsSource = view;
-        var ready = _rows.Count(r => r.CanSelect);
-        Summary.Text = Summarize(ready, _rows.Count(r => r.Group == RowGroup.AlreadyCorrect), _rows.Count);
-        UpdateRenameButton();
-        if (ready == 0) CloseButton.Content = "Close";
+        ShowSummary();
         Progress.Visibility = Visibility.Hidden;
         IsReady = true;
     }
 
+    private void ShowSummary()
+    {
+        var ready = _rows.Count(r => r.CanSelect);
+        Summary.Text = ready == 0 && _result is not null ? _result : Summarize(ready, _rows.Count(r => r.Group == RowGroup.AlreadyCorrect), _rows.Count);
+        CloseButton.Content = ready == 0 ? "Close" : "Cancel";
+        UpdateRenameButton();
+    }
+
+    private void MakeSections()
+    {
+        var collapsed = _rows.Where(r => r.Section is { IsExpanded: false }).Select(r => r.Group).ToHashSet();
+        foreach (var group in _rows.GroupBy(r => r.Group))
+            _ = new RowSection(group.Key, [.. group]) { IsExpanded = !collapsed.Contains(group.Key) };
+    }
+
     private List<PlanRow> MakeRows(IProgress<int> progress, CancellationToken cancel)
     {
-        var planner = new RenamePlanner(new RomIdentifier(DatPack.Load(_lists, cancel)));
+        var planner = _planner = new RenamePlanner(new RomIdentifier(DatPack.Load(_lists, cancel)));
         var rows = new List<PlanRow>();
         foreach (var rom in _roms)
         {
@@ -66,6 +80,32 @@ public partial class RenameWindow : Window
             progress.Report(rows.Count);
         }
         return rows;
+    }
+
+    private void OnToggleHack(object sender, RoutedEventArgs e) => ToggleHack((PlanRow)((FrameworkElement)sender).DataContext);
+
+    /// <summary>Adds or removes [Hack] in the plan, and moves the game to the section it now belongs in. Renames nothing.</summary>
+    internal void ToggleHack(PlanRow row)
+    {
+        if (_renaming) return;
+        try
+        {
+            var rom = _roms.First(r => r.Path == row.Plan.RomPath);
+            var changed = new PlanRow(row.Title, _planner!.PlanHack(row.Plan, row.Plan.IsHack == false, rom.Emulator, rom.OtherRoms));
+            changed.PropertyChanged += (_, _) => UpdateRenameButton();
+
+            var order = _roms.Index().ToDictionary(r => r.Item.Path, r => r.Index);
+            var rows = _rows.Select(r => r == row ? changed : r).OrderBy(r => r.Group).ThenBy(r => order[r.Plan.RomPath]).ToList();
+            _rows.Clear();
+            _rows.AddRange(rows);
+            MakeSections();
+            ((ListCollectionView)Rows.ItemsSource).Refresh();
+            ShowSummary();
+        }
+        catch (Exception error) // such as the folder having gone. It would otherwise crash LaunchBox
+        {
+            MessageBox.Show(this, error.Message, Title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private async void OnRename(object sender, RoutedEventArgs e) => await RenameAsync();
@@ -97,7 +137,7 @@ public partial class RenameWindow : Window
             Progress.Value++;
         }
 
-        Summary.Text = renamed == chosen.Count ? $"Renamed {Games(renamed)}."
+        Summary.Text = _result = renamed == chosen.Count ? $"Renamed {Games(renamed)}."
             : $"Renamed {renamed} of {Games(chosen.Count)}. See the notes below for the rest.";
         Progress.Visibility = Visibility.Hidden;
         CloseButton.Content = "Close";
