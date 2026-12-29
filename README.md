@@ -16,7 +16,7 @@ Select one or more games, right-click, and choose **Standardize File Names**. Yo
 
 It works for any platform No-Intro covers, which is mostly cartridge systems.
 Disc games, `.7z` files, and games that don't use an emulator can't be renamed.
-Hacks and modified copies have no standard name, but the optional tag `[Hack]` can be appended.
+Hacks and modified copies aren't recognized, but you can press **Custom** to name them yourself, optionally ending in `[Hack]`.
 
 ## Install
 

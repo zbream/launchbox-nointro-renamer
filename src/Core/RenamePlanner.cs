@@ -4,6 +4,7 @@ public enum PlanStatus
 {
     Ready,
     AlreadyCorrect,
+    NotRecognised,
     CannotRename,
 }
 
@@ -30,18 +31,13 @@ public sealed record RenamePlan(string RomPath, PlanStatus Status, string Messag
 
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
-    /// <summary>
-    /// Whether this plan leaves an unknown ROM marked as a hack. <see cref="RenamePlanner.PlanHack"/> can switch it.
-    /// Null when that doesn't apply, such as for a known release.
-    /// </summary>
-    public bool? IsHack { get; init; }
+    /// <summary>Whether the user can choose the name with <see cref="RenamePlanner.PlanCustomName"/>.</summary>
+    public bool CanChooseName { get; init; }
 }
 
 public sealed class RenamePlanner(RomIdentifier identifier)
 {
     public const string NoSavesWarning = "No matching saves found. You may need to rename them yourself.";
-
-    public const string HackTag = "[Hack]";
 
     // Paths that earlier games in this batch will use, so two copies of a game can't both take the name.
     private readonly HashSet<string> _taken = new(StringComparer.OrdinalIgnoreCase);
@@ -56,38 +52,28 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         var found = identifier.Identify(romPath, cancel);
         if (found.Status == IdentifyStatus.Matched) return PlanName(romPath, found.InnerName, found.Names[0], emulator, otherRoms);
 
-        var plan = new RenamePlan(romPath, PlanStatus.CannotRename, found.Explanation) { InnerName = found.InnerName };
-        if (found.Status != IdentifyStatus.NotRecognised) return plan;
-        plan = plan with { IsHack = false };
-        return HasTag(plan) ? PlanHack(plan, true, emulator, otherRoms) : plan;
+        return found.Status == IdentifyStatus.NotRecognised
+            ? NotRecognised(romPath, found.InnerName)
+            : new(romPath, PlanStatus.CannotRename, found.Explanation);
     }
 
-    /// <summary>Plans for an unknown ROM to have <see cref="HackTag"/> in its name, or not to.</summary>
+    /// <summary>Plans to give a ROM that isn't recognized a name the user chose.</summary>
     /// <param name="current">The ROM's plan until now, which this replaces.</param>
-    public RenamePlan PlanHack(RenamePlan current, bool isHack, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms)
+    /// <param name="name">Without a file extension.</param>
+    public RenamePlan PlanCustomName(RenamePlan current, string name, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms)
     {
         if (current.Status == PlanStatus.Ready) _taken.ExceptWith(Moves(current).Select(m => m.To));
+        var plan = PlanName(current.RomPath, current.InnerName, name, emulator, otherRoms);
+        return plan.Status == PlanStatus.AlreadyCorrect
+            ? NotRecognised(current.RomPath, current.InnerName) // it's the name it has now
+            : plan with { CanChooseName = true };
+    }
 
-        var name = Path.GetFileNameWithoutExtension(current.RomPath);
-        if (!isHack && !HasTag(current))
+    private static RenamePlan NotRecognised(string romPath, string? innerName) =>
+        new(romPath, PlanStatus.NotRecognised, new IdentifyResult(IdentifyStatus.NotRecognised, []).Explanation)
         {
-            var explanation = new IdentifyResult(IdentifyStatus.NotRecognised, []).Explanation;
-            return new(current.RomPath, PlanStatus.CannotRename, explanation) { InnerName = current.InnerName, IsHack = false };
-        }
-        if (!isHack) name = WithoutTag(name);
-        else if (!HasTag(current)) name = $"{name} {HackTag}";
-        return PlanName(current.RomPath, current.InnerName, name, emulator, otherRoms) with { IsHack = isHack };
-    }
-
-    private static bool HasTag(RenamePlan plan)
-    {
-        var name = Path.GetFileNameWithoutExtension(plan.RomPath);
-        return WithoutTag(name) is { Length: > 0 } rest && rest != name;
-    }
-
-    private static string WithoutTag(string name) => name
-        .Replace($" {HackTag}", "", StringComparison.OrdinalIgnoreCase)
-        .Replace(HackTag, "", StringComparison.OrdinalIgnoreCase).TrimStart();
+            InnerName = innerName, CanChooseName = true,
+        };
 
     private static IEnumerable<FileMove> Moves(RenamePlan plan) => plan.Companions.Prepend(new FileMove(plan.RomPath, plan.NewRomPath));
 

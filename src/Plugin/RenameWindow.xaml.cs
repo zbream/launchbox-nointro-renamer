@@ -58,7 +58,8 @@ public partial class RenameWindow : Window
     private void ShowSummary()
     {
         var ready = _rows.Count(r => r.CanSelect);
-        Summary.Text = ready == 0 && _result is not null ? _result : Summarize(ready, _rows.Count(r => r.Group == RowGroup.AlreadyCorrect), _rows.Count);
+        Summary.Text = ready == 0 && _result is not null ? _result : Summarize(
+            ready, _rows.Count(r => r.Group == RowGroup.AlreadyCorrect), _rows.Count(r => r.Group == RowGroup.NotRecognised), _rows.Count);
         CloseButton.Content = ready == 0 ? "Close" : "Cancel";
         UpdateRenameButton();
     }
@@ -82,16 +83,21 @@ public partial class RenameWindow : Window
         return rows;
     }
 
-    private void OnToggleHack(object sender, RoutedEventArgs e) => ToggleHack((PlanRow)((FrameworkElement)sender).DataContext);
+    private void OnCustomName(object sender, RoutedEventArgs e)
+    {
+        var row = (PlanRow)((FrameworkElement)sender).DataContext;
+        var window = new CustomNameWindow(this, row.Plan);
+        if (window.ShowDialog() == true) ChangeName(row, window.ChosenName);
+    }
 
-    /// <summary>Adds or removes [Hack] in the plan, and moves the game to the section it now belongs in. Renames nothing.</summary>
-    internal void ToggleHack(PlanRow row)
+    /// <summary>Changes the plan's name, and moves the game to the section it now belongs in. Renames nothing.</summary>
+    private void ChangeName(PlanRow row, string name)
     {
         if (_renaming) return;
         try
         {
             var rom = _roms.First(r => r.Path == row.Plan.RomPath);
-            var changed = new PlanRow(row.Title, _planner!.PlanHack(row.Plan, row.Plan.IsHack == false, rom.Emulator, rom.OtherRoms));
+            var changed = new PlanRow(row.Title, _planner!.PlanCustomName(row.Plan, name, rom.Emulator, rom.OtherRoms));
             changed.PropertyChanged += (_, _) => UpdateRenameButton();
 
             var order = _roms.Index().ToDictionary(r => r.Item.Path, r => r.Index);
@@ -189,12 +195,22 @@ public partial class RenameWindow : Window
         base.OnClosing(e);
     }
 
-    internal static string Summarize(int ready, int correct, int total)
+    internal static string Summarize(int ready, int correct, int unknown, int total)
     {
         if (ready > 0) return $"{ready} of {Games(total)} can be renamed. Nothing changes until you press Rename.";
-        if (correct == 0) return total == 1 ? "This game can't be renamed." : "None of these games can be renamed.";
-        if (correct < total) return $"{correct} already correct, {total - correct} can't be renamed.";
-        return total == 1 ? "This game is already correct." : $"All {total} games are already correct.";
+        if (correct == total) return total == 1 ? "This game is already correct." : $"All {total} games are already correct.";
+        if (unknown == total) return total == 1 ? "This game isn't recognized." : "None of these games are recognized.";
+        var others = total - correct - unknown;
+        if (others == total) return total == 1 ? "This game can't be renamed." : "None of these games can be renamed.";
+
+        string?[] all =
+        [
+            correct > 0 ? $"{correct} already correct" : null,
+            unknown > 0 ? $"{unknown} not recognized" : null,
+            others > 0 ? $"{others} can't be renamed" : null,
+        ];
+        var parts = all.OfType<string>().ToList();
+        return $"{string.Join(", ", parts.SkipLast(1))}{(parts.Count > 2 ? "," : "")} and {parts[^1]}.";
     }
 
     private static string Games(int count) => count == 1 ? "1 game" : $"{count} games";

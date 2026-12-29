@@ -65,12 +65,49 @@ public class PlanRowTests
     }
 
     [Theory]
-    [InlineData(2, 5, 9, "2 of 9 games can be renamed. Nothing changes until you press Rename.")]
-    [InlineData(0, 75, 113, "75 already correct, 38 can't be renamed.")]
-    [InlineData(0, 75, 75, "All 75 games are already correct.")]
-    [InlineData(0, 1, 1, "This game is already correct.")]
-    [InlineData(0, 0, 4, "None of these games can be renamed.")]
-    [InlineData(0, 0, 1, "This game can't be renamed.")]
-    public void Summarizes_the_check(int ready, int correct, int total, string expected) =>
-        Assert.Equal(expected, RenameWindow.Summarize(ready, correct, total));
+    [InlineData(2, 5, 1, 9, "2 of 9 games can be renamed. Nothing changes until you press Rename.")]
+    [InlineData(0, 75, 20, 113, "75 already correct, 20 not recognized, and 18 can't be renamed.")]
+    [InlineData(0, 75, 0, 113, "75 already correct and 38 can't be renamed.")]
+    [InlineData(0, 75, 0, 75, "All 75 games are already correct.")]
+    [InlineData(0, 1, 0, 1, "This game is already correct.")]
+    [InlineData(0, 0, 3, 3, "None of these games are recognized.")]
+    [InlineData(0, 0, 1, 1, "This game isn't recognized.")]
+    [InlineData(0, 0, 0, 4, "None of these games can be renamed.")]
+    [InlineData(0, 0, 0, 1, "This game can't be renamed.")]
+    public void Summarizes_the_check(int ready, int correct, int unknown, int total, string expected) =>
+        Assert.Equal(expected, RenameWindow.Summarize(ready, correct, unknown, total));
+
+    [Fact]
+    public void An_unknown_game_has_its_own_section_until_it_is_named()
+    {
+        var plan = new RenamePlan(@"C:\Roms\Old.zip", PlanStatus.NotRecognised, "Why") { CanChooseName = true };
+        var row = new PlanRow("Game", plan);
+        Assert.Equal((RowGroup.NotRecognised, "Why", true, false), (row.Group, row.Note, row.CanChooseName, row.CanSelect));
+
+        row = new PlanRow("Game", plan with { Status = PlanStatus.Ready });
+        Assert.Equal((RowGroup.Ready, true, true), (row.Group, row.CanChooseName, row.CanSelect));
+        row.Outcome = "✓ Renamed";
+        Assert.False(row.CanChooseName);
+    }
+
+    [Theory]
+    [InlineData("Old", "Old", false)]
+    [InlineData("Old [Hack]", "Old", true)]
+    [InlineData("Old [hack]", "Old", true)]
+    [InlineData("Old [Hack] (v1.2)", "Old [Hack] (v1.2)", false)]
+    public void Shows_a_hack_tag_at_the_end_as_a_tick(string name, string shown, bool ticked) =>
+        Assert.Equal((shown, ticked), CustomNameWindow.Split(name));
+
+    [Theory]
+    [InlineData(" Legend of Zelda, The - XXX ", true, "Legend of Zelda, The - XXX [Hack]")]
+    [InlineData("Old", false, "Old")]
+    [InlineData("Old [Hack]", true, "Old [Hack]")] // typed by hand as well
+    public void Adds_the_hack_tag_once(string typed, bool ticked, string expected) =>
+        Assert.Equal(expected, CustomNameWindow.Join(typed, ticked));
+
+    [Theory]
+    [InlineData("Legend of Zelda, The - XXX", true)]
+    [InlineData("Zelda: XXX", false)]
+    [InlineData("  ", false)]
+    public void Checks_a_typed_name(string typed, bool usable) => Assert.Equal(usable, CustomNameWindow.Problem(typed) is null);
 }

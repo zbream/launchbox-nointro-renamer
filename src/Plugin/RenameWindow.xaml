@@ -28,6 +28,7 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <BooleanToVisibilityConverter x:Key="ShowIf" />
     <Style x:Key="Heading" TargetType="ToggleButton">
       <Setter Property="Foreground" Value="#9AA4B2" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -118,8 +119,8 @@
           <DockPanel Margin="12,6">
             <CheckBox DockPanel.Dock="Left" Width="26" Margin="0,2,0,0" VerticalAlignment="Top"
                       IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Title}" />
-            <Button x:Name="Hack" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource Action}" Padding="10,4"
-                    Content="{Binding HackAction}" Click="OnToggleHack" />
+            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource Action}" Padding="10,4" Content="Custom"
+                    Visibility="{Binding CanChooseName, Converter={StaticResource ShowIf}}" Click="OnCustomName" />
             <StackPanel>
               <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="Bold" />
               <ItemsControl ItemsSource="{Binding Folders}" Focusable="False">
@@ -139,11 +140,6 @@
               <TextBlock Text="{Binding Outcome}" Style="{StaticResource Optional}" Foreground="#7FD1A0" />
             </StackPanel>
           </DockPanel>
-          <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding HackAction}" Value="{x:Null}">
-              <Setter TargetName="Hack" Property="Visibility" Value="Collapsed" />
-            </DataTrigger>
-          </DataTemplate.Triggers>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>

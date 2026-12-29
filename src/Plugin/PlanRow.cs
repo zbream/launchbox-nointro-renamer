@@ -14,17 +14,14 @@ public sealed class PlanRow(string title, RenamePlan plan) : INotifyPropertyChan
     public string Title => title;
     public RenamePlan Plan => plan;
 
-    /// <summary>What the button beside it says, or null for no button.</summary>
-    public string? HackAction => _outcome is not null || plan.IsHack is not { } isHack ? null
-        : $"{(isHack ? "Remove" : "Add")} {RenamePlanner.HackTag}";
-
     public bool CanSelect => plan.Status == PlanStatus.Ready && _outcome is null;
+    public bool CanChooseName => plan.CanChooseName && _outcome is null;
     public IReadOnlyList<FolderFiles> Folders { get; } = ListFiles(plan);
 
     /// <summary>Why it can't be renamed, or that a correct game has no saves.</summary>
     public string? Note => plan.Status switch
     {
-        PlanStatus.CannotRename => plan.Message,
+        PlanStatus.CannotRename or PlanStatus.NotRecognised => plan.Message,
         PlanStatus.AlreadyCorrect when plan.HasSaves == false => "No matching saves found.",
         _ => null,
     };
@@ -34,6 +31,7 @@ public sealed class PlanRow(string title, RenamePlan plan) : INotifyPropertyChan
     public RowGroup Group => plan.Status switch
     {
         PlanStatus.Ready => plan.Warnings.Count == 0 ? RowGroup.Ready : RowGroup.ReadyWithWarnings,
+        PlanStatus.NotRecognised => RowGroup.NotRecognised,
         PlanStatus.CannotRename => RowGroup.CannotRename,
         _ => RowGroup.AlreadyCorrect,
     };
@@ -60,7 +58,7 @@ public sealed class PlanRow(string title, RenamePlan plan) : INotifyPropertyChan
             _outcome = value;
             PropertyChanged?.Invoke(this, new(nameof(Outcome)));
             PropertyChanged?.Invoke(this, new(nameof(CanSelect)));
-            PropertyChanged?.Invoke(this, new(nameof(HackAction)));
+            PropertyChanged?.Invoke(this, new(nameof(CanChooseName)));
         }
     }
 
@@ -103,6 +101,7 @@ public sealed class RowSection : INotifyPropertyChanged
         {
             RowGroup.Ready => "Can be renamed",
             RowGroup.ReadyWithWarnings => "Can be renamed (with warnings)",
+            RowGroup.NotRecognised => "Not recognized",
             RowGroup.CannotRename => "Can't be renamed",
             _ => "Already correct",
         } + $" ({rows.Count})";
@@ -151,6 +150,7 @@ public enum RowGroup
 {
     Ready,
     ReadyWithWarnings,
+    NotRecognised,
     CannotRename,
     AlreadyCorrect,
 }
