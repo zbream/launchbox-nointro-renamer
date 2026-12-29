@@ -20,7 +20,20 @@ public enum IdentifyStatus
 /// <param name="InnerName">The name of the file inside the archive, if it is one. Some emulators name saves after it.</param>
 /// <param name="Problem">Extra detail when the file couldn't be read.</param>
 public sealed record IdentifyResult(
-    IdentifyStatus Status, IReadOnlyList<string> Names, string? InnerName = null, string? Problem = null);
+    IdentifyStatus Status, IReadOnlyList<string> Names, string? InnerName = null, string? Problem = null)
+{
+    /// <summary>Why there's no single name for it.</summary>
+    public string Explanation => Status switch
+    {
+        IdentifyStatus.NotRecognised => "Not a known release. It may be a disc game, a hack or a modified copy.",
+        IdentifyStatus.Ambiguous => $"It has more than one standard name: {string.Join(", ", Names)}.",
+        IdentifyStatus.UnsupportedArchive => "Only .zip archives are supported.",
+        IdentifyStatus.NotOneFileInArchive => "The zip must contain exactly one file.",
+        IdentifyStatus.MissingFile => "The file doesn't exist.",
+        IdentifyStatus.Unreadable => $"The file couldn't be read: {Problem}",
+        _ => throw new InvalidOperationException($"{Status} needs no explanation."),
+    };
+}
 
 /// <summary>Works out a ROM's No-Intro name from its contents. Never writes to the ROM.</summary>
 public sealed class RomIdentifier(DatPack pack)

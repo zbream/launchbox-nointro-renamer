@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Identify/NoIntroRenamer.Identify.csproj" />
     <Project Path="src/LaunchBoxSdkStub/LaunchBoxSdkStub.csproj" />
   </Folder>
   <Folder Name="/src/Core/">
@@ -16,7 +17,6 @@
     <Project Path="tests/Plugin.Tests/NoIntroRenamer.Plugin.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
-    <Project Path="tools/Identify/Identify.csproj" />
     <Project Path="tools/UpdateLists/UpdateLists.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NoIntroRenamer.Identify</RootNamespace>
+    <!-- It ships in the plugin's folder. LaunchBox loads every .dll there, so keep this program's own code inside its .exe. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../data/no-intro.zip" Link="no-intro.zip" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <ProjectReference Include="../Core/NoIntroRenamer.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Use the plugin's copy of Core instead of putting another one in the .exe. -->
+  <Target Name="KeepCoreSeparate" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="'%(Filename)%(Extension)' == 'NoIntroRenamer.Core.dll'" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>

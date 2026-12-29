@@ -46,7 +46,7 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         if (emulator.ExePath is null) return new(romPath, PlanStatus.CannotRename, "This game doesn't use an emulator.");
 
         var found = identifier.Identify(romPath, cancel);
-        if (found.Status != IdentifyStatus.Matched) return new(romPath, PlanStatus.CannotRename, Explain(found));
+        if (found.Status != IdentifyStatus.Matched) return new(romPath, PlanStatus.CannotRename, found.Explanation);
 
         var name = found.Names[0];
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -127,15 +127,4 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         }
         return (moves, correct);
     }
-
-    private static string Explain(IdentifyResult result) => result.Status switch
-    {
-        IdentifyStatus.NotRecognised => "Not a known release. It may be a disc game, a hack or a modified copy.",
-        IdentifyStatus.Ambiguous => $"It has more than one standard name: {string.Join(", ", result.Names)}.",
-        IdentifyStatus.UnsupportedArchive => "Only .zip archives are supported.",
-        IdentifyStatus.NotOneFileInArchive => "The zip must contain exactly one file.",
-        IdentifyStatus.MissingFile => "The file doesn't exist.",
-        IdentifyStatus.Unreadable => $"The file couldn't be read: {result.Problem}",
-        _ => throw new ArgumentOutOfRangeException(nameof(result), result.Status, null),
-    };
 }

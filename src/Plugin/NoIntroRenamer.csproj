@@ -13,14 +13,14 @@
     <ProjectReference Include="../LaunchBoxSdkStub/LaunchBoxSdkStub.csproj" Private="false" ExcludeAssets="runtime" />
   </ItemGroup>
 
-  <!-- The zip holds one NoIntroRenamer folder, so it can be extracted straight into LaunchBox\Plugins. -->
+  <!-- Publish Identify first, as "mise run package" does. The zip holds one NoIntroRenamer folder, so it can be extracted straight into LaunchBox\Plugins. -->
   <Target Name="Package" DependsOnTargets="Build">
     <PropertyGroup>
       <ArtifactsFolder>$(MSBuildThisFileDirectory)../../artifacts/</ArtifactsFolder>
       <StagingFolder>$(ArtifactsFolder)staging/</StagingFolder>
     </PropertyGroup>
     <ItemGroup>
-      <PluginFile Include="$(OutDir)NoIntroRenamer.dll;$(OutDir)NoIntroRenamer.Core.dll;$(OutDir)NoIntroRenamer.deps.json;$(OutDir)no-intro.zip" />
+      <PluginFile Include="$(OutDir)NoIntroRenamer.dll;$(OutDir)NoIntroRenamer.Core.dll;$(OutDir)NoIntroRenamer.deps.json;$(OutDir)no-intro.zip;$(ArtifactsFolder)Identify/NoIntroRenamer.Identify.exe" />
     </ItemGroup>
     <RemoveDir Directories="$(StagingFolder)" />
     <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(StagingFolder)NoIntroRenamer" />
