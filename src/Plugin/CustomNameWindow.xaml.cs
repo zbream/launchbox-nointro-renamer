@@ -8,15 +8,14 @@ namespace NoIntroRenamer.Plugin;
 public partial class CustomNameWindow : Window
 {
     private const string HackTag = "[Hack]";
-    private static readonly Brush PreviewColor = new SolidColorBrush(Color.FromRgb(0x9A, 0xA4, 0xB2));
     private static readonly Brush ProblemColor = new SolidColorBrush(Color.FromRgb(0xF2, 0xB8, 0x4B));
 
     private readonly string _extension;
 
     public CustomNameWindow(Window owner, RenamePlan plan)
     {
-        Resources = owner.Resources; // for the button style
         InitializeComponent();
+        Theme.Apply(this, OkButton);
         Owner = owner;
         _extension = Path.GetExtension(plan.RomPath);
         CurrentName.Text = $"Current name: {Path.GetFileNameWithoutExtension(plan.RomPath)}";
@@ -52,7 +51,7 @@ public partial class CustomNameWindow : Window
     {
         var problem = Problem(NameBox.Text);
         Preview.Text = problem ?? ChosenName + _extension;
-        Preview.Foreground = problem is null ? PreviewColor : ProblemColor;
+        Preview.Foreground = problem is null ? Foreground : ProblemColor;
         OkButton.IsEnabled = problem is null;
     }
 

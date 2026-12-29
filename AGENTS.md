@@ -17,6 +17,9 @@ Observed on LaunchBox 14.1.0.5. The official documentation doesn't cover most of
 - Plugins load at startup and their DLLs stay locked, so close LaunchBox before installing a new build.
 - Changing a game's path through the SDK survives a restart, and its artwork is still found.
 - Playlist entries link to games by ID. If an entry is added with only a title, file name, and platform, LaunchBox fills in the ID itself.
+- LaunchBox loads its Dialog Theme for the whole app, so plain WPF controls in a plugin's window pick it up without any code. Don't restyle them. The window itself, a `ListBox`'s text color, and the title bar don't, which is what `Theme.cs` and the `Rows` binding are for.
+- The theme's keys are in `LaunchBox.dll`, under `Unbroken.LaunchBox.Windows.Desktop.DialogTheming`. They're public but not in the SDK, so look them up by name and have a fallback.
+- A window opened outside LaunchBox gets plain Windows controls, so only judge its looks in a test copy.
 
 ## Emulator save names
 

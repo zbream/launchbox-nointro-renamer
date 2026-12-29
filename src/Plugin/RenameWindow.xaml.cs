@@ -21,6 +21,7 @@ public partial class RenameWindow : Window
     public RenameWindow(Library library, IReadOnlyList<RomRequest> roms, string lists, RenameLog log)
     {
         InitializeComponent();
+        Theme.Apply(this, RenameButton);
         (_library, _roms, _lists, _log) = (library, roms, lists, log);
         Loaded += async (_, _) => await CheckAsync();
     }
