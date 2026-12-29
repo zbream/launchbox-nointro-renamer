@@ -12,13 +12,23 @@ dotnet = "10.0.405" # LaunchBox 14.1 runs on .NET 10, so stay on 10.x
 description = "Run all tests"
 run = "mise exec -- dotnet test -c Release"
 
-[tasks.update-lists]
-description = "Update the shipped lists from a downloaded No-Intro daily pack: mise run update-lists <pack.zip>"
-run = "mise exec -- dotnet run --project tools/UpdateLists --"
-
 [tasks.package]
 description = "Build artifacts/NoIntroRenamer.zip, ready to extract into LaunchBox's Plugins folder"
 run = [
   "mise exec -- dotnet publish src/Identify -c Release -o artifacts/Identify",
   "mise exec -- dotnet build src/Plugin -c Release -t:Package",
 ]
+
+[tasks.dev-update-lists]
+description = "Update the shipped lists from a downloaded No-Intro daily pack: mise run dev-update-lists <pack.zip>"
+run = "mise exec -- dotnet run --project tools/UpdateLists --"
+
+[tasks.dev-install-local]
+description = "Build the plugin and put it in LAUNCHBOX_DIR"
+depends = ["package"]
+run = "powershell -NoProfile -ExecutionPolicy Bypass -File tools/install.ps1 -Local"
+
+[tasks.dev-install-latest]
+description = "Replace the plugin in LAUNCHBOX_DIR with the latest GitHub release"
+tools = { gh = "2" }
+run = "powershell -NoProfile -ExecutionPolicy Bypass -File tools/install.ps1"

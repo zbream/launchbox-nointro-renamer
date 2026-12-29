@@ -30,7 +30,9 @@ Every rename is recorded in `renames.jsonl`, in the plugin's folder under `Launc
 
 `NoIntroRenamer.Identify.exe`, in `LaunchBox\Plugins\NoIntroRenamer`, shows a ROM's standard name without changing anything. Drag files or folders onto it, or run it from a terminal:
 
-    NoIntroRenamer.Identify.exe "C:\Downloads\some game.zip"
+```powershell
+.\NoIntroRenamer.Identify.exe "C:\Downloads\some game.zip"
+```
 
 It needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0), because LaunchBox keeps its own copy to itself. It also uses the files beside it, so leave it in that folder and make a shortcut to it instead. You can drag files onto the shortcut too.
 
@@ -38,9 +40,11 @@ It needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0
 
 Install [mise](https://mise.jdx.dev) 2026.12.21 or later, then:
 
-    mise install
-    mise run test
-    mise run package
+```powershell
+mise install
+mise run test
+mise run package
+```
 
 `package` creates `artifacts/NoIntroRenamer.zip`. To release, push a tag such as `v1.2.3`. GitHub Actions builds that version and publishes it.
 
@@ -51,17 +55,35 @@ Install [mise](https://mise.jdx.dev) 2026.12.21 or later, then:
 | `src/Identify` | The program that shows a ROM's standard name |
 | `src/LaunchBoxSdkStub` | Stand-in for LaunchBox's SDK, so it can be built without LaunchBox. Not shipped |
 | `data/no-intro.zip` | The No-Intro lists shipped with the plugin |
-| `tools` | Updates the No-Intro lists, as described below. Not shipped |
+| `tools` | Installing into LaunchBox and updating the No-Intro lists, as described below. Not shipped |
+
+### Installing into LaunchBox
+
+Close LaunchBox, then run one of these. Each replaces the plugin's whole folder.
+
+- `mise run dev-install-local` builds your working copy and installs it.
+- `mise run dev-install-latest` installs the latest GitHub release.
+
+Set `LAUNCHBOX_DIR` to your LaunchBox folder first. You can keep it in `mise.local.toml`, which Git ignores:
+
+```toml
+[env]
+LAUNCHBOX_DIR = 'C:\path\to\LaunchBox'
+```
+
+While the repo is private, `dev-install-latest` needs you to sign in once with `mise exec gh -- gh auth login`.
 
 ### Updating the No-Intro lists
 
 The plugin ships the lists in `data/no-intro.zip` and looks every ROM up in all of them. To refresh them:
 
 1. Get the [No-Intro daily pack](https://datomatic.no-intro.org/index.php?page=download&op=daily&s=64). Choose **DAT**, tick only **No-Intro** and **Standard**, and leave the rest unticked.
-2. Run `mise run update-lists "C:\path\to\pack.zip"`.
+2. Run `mise run dev-update-lists "C:\path\to\pack.zip"`.
 
 It takes every list in the pack's `No-Intro` folder except download-store content and raw disk captures, which are most of its size.
 
 Then check that real ROMs still get the right names, which the automated tests can't do:
 
-    mise exec -- dotnet run --project src/Identify -- "C:\path\to\LaunchBox\Games"
+```powershell
+mise exec -- dotnet run --project src/Identify -- "C:\path\to\LaunchBox\Games"
+```
