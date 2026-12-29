@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <!-- GitHub Actions sets these. The tag v1.2.3 builds version 1.2.3, and anything else is a development build. -->
+    <Version>0.0.0-dev</Version>
+    <Version Condition="'$(GITHUB_REF_TYPE)' == 'tag'">$(GITHUB_REF_NAME.TrimStart('v'))</Version>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

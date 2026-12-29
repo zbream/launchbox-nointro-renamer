@@ -42,7 +42,7 @@ Install [mise](https://mise.jdx.dev) 2026.12.21 or later, then:
     mise run test
     mise run package
 
-`package` creates `artifacts/NoIntroRenamer.zip`. To release, set `Version` in `Directory.Build.props`, then push a matching tag such as `v0.1.0`. GitHub Actions publishes it.
+`package` creates `artifacts/NoIntroRenamer.zip`. To release, push a tag such as `v1.2.3`. GitHub Actions builds that version and publishes it.
 
 | Folder | Contents |
 |---|---|
