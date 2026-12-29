@@ -4,8 +4,8 @@ Read `README.md` first. This file only holds what the code and README don't say.
 
 ## Safety
 
-- Never test against someone's real LaunchBox library, ROMs or saves. Use a copy. `.sandbox/` is git-ignored for this, and may already hold a LaunchBox test copy.
-- Never commit ROMs, saves or anything from LaunchBox itself.
+- Never test against someone's real LaunchBox library, ROMs, or saves. Use a copy. `.sandbox/` is git-ignored for this, and may already hold a LaunchBox test copy.
+- Never commit ROMs, saves, or anything from LaunchBox itself.
 
 ## LaunchBox
 
@@ -16,7 +16,7 @@ Observed on LaunchBox 14.1.0.5. The official documentation doesn't cover most of
 - Plugins need no manifest. LaunchBox passes `IPluginFileSystemStore` to the constructor without one.
 - Plugins load at startup and their DLLs stay locked, so close LaunchBox before installing a new build.
 - Changing a game's path through the SDK survives a restart, and its artwork is still found.
-- Playlist entries link to games by ID. If an entry is added with only a title, file name and platform, LaunchBox fills in the ID itself.
+- Playlist entries link to games by ID. If an entry is added with only a title, file name, and platform, LaunchBox fills in the ID itself.
 
 ## Emulator save names
 

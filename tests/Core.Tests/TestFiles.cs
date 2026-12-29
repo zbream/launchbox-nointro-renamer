@@ -4,7 +4,7 @@ using System.Text;
 
 namespace NoIntroRenamer.Core.Tests;
 
-/// <summary>A temporary folder with helpers for making ROMs, zips and No-Intro packs.</summary>
+/// <summary>A temporary folder with helpers for making ROMs, zips, and No-Intro packs.</summary>
 public abstract class TestFiles : IDisposable
 {
     protected string Folder { get; } = Directory.CreateTempSubdirectory("nointro-tests-").FullName;

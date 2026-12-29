@@ -25,7 +25,7 @@ public sealed record IdentifyResult(
     /// <summary>Why there's no single name for it.</summary>
     public string Explanation => Status switch
     {
-        IdentifyStatus.NotRecognised => "Not a known release. It may be a disc game, a hack or a modified copy.",
+        IdentifyStatus.NotRecognised => "Not a known release. It may be a disc game, a hack, or a modified copy.",
         IdentifyStatus.Ambiguous => $"It has more than one standard name: {string.Join(", ", Names)}.",
         IdentifyStatus.UnsupportedArchive => "Only .zip archives are supported.",
         IdentifyStatus.NotOneFileInArchive => "The zip must contain exactly one file.",

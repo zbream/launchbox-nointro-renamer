@@ -2,18 +2,18 @@
 
 A LaunchBox plugin that renames ROMs to their [No-Intro](https://no-intro.org) names, without importing them again.
 
-Select one or more games, right-click and choose **Standardize File Names**. You see every change first, and nothing happens until you press **Rename**.
+Select one or more games, right-click, and choose **Standardize File Names**. You see every change first, and nothing happens until you press **Rename**.
 
 ## What it does
 
 - Identifies each ROM by its contents, not its name.
 - Renames the file, and the ROM inside if it's a `.zip`. The ROM's contents never change.
 - Renames every file beside it with the same name, such as saves and manuals.
-- Looks for matching saves in the emulator's own folder (`Saves`, `sav`, `Battery` and similar) and warns you if it finds none.
+- Looks for matching saves in the emulator's own folder (`Saves`, `sav`, `Battery`, and similar) and warns you if it finds none.
 - Updates LaunchBox so the game still launches. Display titles stay as they are.
 - Never overwrites a file. If a step fails, that game's files are put back.
 
-It works for any platform No-Intro covers, which is mostly cartridge systems. Disc games, hacks, modified copies, `.7z` files and games that don't use an emulator can't be renamed.
+It works for any platform No-Intro covers, which is mostly cartridge systems. Disc games, hacks, modified copies, `.7z` files, and games that don't use an emulator can't be renamed.
 
 ## Install
 
@@ -47,7 +47,7 @@ Install [mise](https://mise.jdx.dev) 2026.12.21 or later, then:
 | Folder | Contents |
 |---|---|
 | `src/Core` | Identifying and renaming. Knows nothing about LaunchBox |
-| `src/Plugin` | The menu option, the window and LaunchBox updates |
+| `src/Plugin` | The menu option, the window, and LaunchBox updates |
 | `src/Identify` | The program that shows a ROM's standard name |
 | `src/LaunchBoxSdkStub` | Stand-in for LaunchBox's SDK, so it can be built without LaunchBox. Not shipped |
 | `data/no-intro.zip` | The No-Intro lists shipped with the plugin |
