@@ -75,12 +75,21 @@ public sealed class RenameTests : TestFiles
     {
         var emulator = Emulator("snes9x.exe");
         Save($"emu/Saves/{NewName}.srm", [1]);
-        Save("emu/Saves/Inside.srm", [2]);
+        File.SetLastWriteTimeUtc(Save("emu/Saves/Inside.srm", [2]), DateTime.UtcNow.AddDays(-1));
         var plan = MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)), emulator);
         Assert.Contains("left alone", Assert.Single(plan.Warnings));
         Rename(plan);
         Assert.Equal(["Inside.srm", $"{NewName}.srm"], FilesIn("emu/Saves").Order(StringComparer.Ordinal).Reverse());
         Assert.Equal([1], File.ReadAllBytes(At($"emu/Saves/{NewName}.srm")));
+    }
+
+    [Fact]
+    public void Correct_zip_is_refused_when_the_other_save_is_newer()
+    {
+        File.SetLastWriteTimeUtc(Save($"emu/Saves/{NewName}.srm", [1]), DateTime.UtcNow.AddDays(-1));
+        Save("emu/Saves/Inside.srm", [2]);
+        var plan = MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)), Emulator("emulator.exe"));
+        Assert.Equal(PlanStatus.CannotRename, plan.Status);
     }
 
     [Fact]
@@ -155,13 +164,14 @@ public sealed class RenameTests : TestFiles
     }
 
     [Theory]
-    [InlineData("snes9x.exe", "Old.srm")]
-    [InlineData("fceux.exe", "Inside.srm")]
-    public void Prefers_the_save_this_emulator_uses_when_both_names_have_one(string exe, string expected)
+    [InlineData("Old.srm", "Inside.srm", false, "Old.srm")]
+    [InlineData("Inside.srm", "Old.srm", false, "Inside.srm")]
+    [InlineData("Old.srm", "Inside.srm", true, "Inside.srm")] // the emulator never sees the zip's name
+    public void Picks_one_save_when_both_names_have_one(string newer, string older, bool extractsZips, string expected)
     {
-        var emulator = Emulator(exe);
-        Save("emu/Saves/Old.srm", [1]);
-        Save("emu/Saves/Inside.srm", [2]);
+        File.SetLastWriteTimeUtc(Save($"emu/Saves/{older}", [1]), DateTime.UtcNow.AddDays(-1));
+        Save($"emu/Saves/{newer}", [2]);
+        var emulator = Emulator("emulator.exe") with { ExtractsZips = extractsZips };
         var plan = MakePlan(Zip("roms/Old.zip", ("Inside.smc", Rom)), emulator);
         Assert.Equal(expected, Path.GetFileName(Assert.Single(plan.Companions).From));
         Assert.Contains(plan.Warnings, w => w.Contains("left alone"));
@@ -177,10 +187,10 @@ public sealed class RenameTests : TestFiles
     }
 
     [Fact]
-    public void Ignores_saves_for_emulators_that_do_not_use_the_file_name()
+    public void Leaves_saves_in_checksum_folders_alone()
     {
-        Save("emu/Save/Old.pj.zip", SaveData);
-        var plan = MakePlan(Zip("roms/Old.zip", ("Inside.smc", Rom)), Emulator("Project64.exe"));
+        Save("emu/Save/OLD-BC5E1F81400AD41F195C8B2D3BCFD58A/Old.eep", SaveData);
+        var plan = MakePlan(Zip("roms/Old.zip", ("Inside.smc", Rom)), Emulator("emulator.exe"));
         Assert.Empty(plan.Companions);
         Assert.DoesNotContain(RenamePlanner.NoSavesWarning, plan.Warnings);
     }

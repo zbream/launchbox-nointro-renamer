@@ -2,34 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace NoIntroRenamer;
 
-/// <summary>What the emulator does with save names.</summary>
-public enum SaveNaming
-{
-    /// <summary>Named after the file LaunchBox opens, which is the zip if there is one.</summary>
-    RomFile,
-
-    /// <summary>Named after the file inside the zip.</summary>
-    FileInsideZip,
-
-    /// <summary>Named after something other than the file, so renaming a ROM doesn't affect its saves.</summary>
-    NotFileName,
-}
-
 /// <param name="ExePath">Full path to the emulator, or null when LaunchBox has none for the game.</param>
 /// <param name="ExtractsZips">LaunchBox unpacks the zip and gives the emulator the file inside.</param>
-public sealed record EmulatorInfo(string? ExePath, bool ExtractsZips)
-{
-    public SaveNaming Naming
-    {
-        get
-        {
-            var exe = Path.GetFileNameWithoutExtension(ExePath ?? "");
-            if (exe.StartsWith("Project64", StringComparison.OrdinalIgnoreCase)) return SaveNaming.NotFileName;
-            if (ExtractsZips || exe.StartsWith("fceux", StringComparison.OrdinalIgnoreCase)) return SaveNaming.FileInsideZip;
-            return SaveNaming.RomFile;
-        }
-    }
-}
+public sealed record EmulatorInfo(string? ExePath, bool ExtractsZips);
 
 /// <summary>Finds files that belong to a ROM because they share its name.</summary>
 public static partial class SaveFiles
@@ -44,15 +19,20 @@ public static partial class SaveFiles
         RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true,
     };
 
-    /// <summary>The emulator's own folder, then everything in its save folders.</summary>
-    public static IEnumerable<string> InEmulatorFolder(string? exePath)
+    /// <summary>
+    /// The files in the emulator's own folder and its save folders, leaving out any folder named after a checksum.
+    /// Those belong to emulators that recognise a game by its contents, and they'd lose a save if it was renamed.
+    /// </summary>
+    /// <returns>The files, and whether there were any such folders.</returns>
+    public static (List<string> Files, bool UsesChecksums) InEmulatorFolder(string? exePath)
     {
         var folder = Path.GetDirectoryName(exePath);
-        if (!Directory.Exists(folder)) return [];
-        return Directory.EnumerateFiles(folder)
-            .Concat(Directory.EnumerateDirectories(folder)
-                .Where(d => SaveFolders.Contains(Path.GetFileName(d)))
-                .SelectMany(d => Directory.EnumerateFiles(d, "*", TwoLevels)));
+        if (!Directory.Exists(folder)) return ([], false);
+        var saves = Directory.EnumerateDirectories(folder)
+            .Where(d => SaveFolders.Contains(Path.GetFileName(d)))
+            .SelectMany(d => Directory.EnumerateFileSystemEntries(d, "*", TwoLevels).Select(path => (Path: path, Root: d)))
+            .ToLookup(s => ChecksumFolder().IsMatch(Path.GetRelativePath(s.Root, s.Path)), s => s.Path);
+        return ([.. Directory.EnumerateFiles(folder), .. saves[false].Where(File.Exists)], saves[true].Any());
     }
 
     /// <summary>
@@ -68,6 +48,10 @@ public static partial class SaveFiles
 
     /// <summary>Only decides whether to warn that no saves were found. Files of every type are renamed.</summary>
     public static bool IsSave(string file) => SavePattern().IsMatch(Path.GetFileName(file));
+
+    // A folder whose name ends in an MD5, such as Project64's "STARFOX64-BC5E1F81400AD41F195C8B2D3BCFD58A".
+    [GeneratedRegex(@"[0-9A-F]{32}(\\|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex ChecksumFolder();
 
     // One or two extensions (".state.auto"), or VisualBoyAdvance's numbered states ("Game1.sgm").
     [GeneratedRegex(@"^((\.[^.\s]+){1,2}|\d{1,2}\.sgm)$", RegexOptions.IgnoreCase)]
