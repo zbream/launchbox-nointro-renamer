@@ -49,8 +49,7 @@ public partial class RenameWindow : Window
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PlanRow.Section)));
         Rows.ItemsSource = view;
         var ready = _rows.Count(r => r.CanSelect);
-        Summary.Text = ready == 0 ? "None of these can be renamed. Nothing has changed."
-            : $"{ready} of {Games(_rows.Count)} can be renamed. Nothing changes until you press Rename.";
+        Summary.Text = Summarize(ready, _rows.Count(r => r.Group == RowGroup.AlreadyCorrect), _rows.Count);
         UpdateRenameButton();
         if (ready == 0) CloseButton.Content = "Close";
         Progress.Visibility = Visibility.Hidden;
@@ -148,6 +147,14 @@ public partial class RenameWindow : Window
         e.Cancel = _renaming;
         if (!e.Cancel) _closing.Cancel();
         base.OnClosing(e);
+    }
+
+    internal static string Summarize(int ready, int correct, int total)
+    {
+        if (ready > 0) return $"{ready} of {Games(total)} can be renamed. Nothing changes until you press Rename.";
+        if (correct == 0) return total == 1 ? "This game can't be renamed." : "None of these games can be renamed.";
+        if (correct < total) return $"{correct} already correct, {total - correct} can't be renamed.";
+        return total == 1 ? "This game is already correct." : $"All {total} games are already correct.";
     }
 
     private static string Games(int count) => count == 1 ? "1 game" : $"{count} games";

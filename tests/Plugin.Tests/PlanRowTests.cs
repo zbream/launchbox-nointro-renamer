@@ -63,4 +63,14 @@ public class PlanRowTests
         Assert.Equal("Inside.sfc → New.sfc", Assert.Single(row.Folders).Files);
         Assert.Equal(RowGroup.ReadyWithWarnings, row.Group);
     }
+
+    [Theory]
+    [InlineData(2, 5, 9, "2 of 9 games can be renamed. Nothing changes until you press Rename.")]
+    [InlineData(0, 75, 113, "75 already correct, 38 can't be renamed.")]
+    [InlineData(0, 75, 75, "All 75 games are already correct.")]
+    [InlineData(0, 1, 1, "This game is already correct.")]
+    [InlineData(0, 0, 4, "None of these games can be renamed.")]
+    [InlineData(0, 0, 1, "This game can't be renamed.")]
+    public void Summarizes_the_check(int ready, int correct, int total, string expected) =>
+        Assert.Equal(expected, RenameWindow.Summarize(ready, correct, total));
 }
