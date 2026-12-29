@@ -19,16 +19,6 @@ namespace Unbroken.LaunchBox.Plugins
         void OnSelected(IGame[] selectedGames);
     }
 
-    public interface ISystemMenuItemPlugin
-    {
-        string Caption { get; }
-        Image? IconImage { get; }
-        bool ShowInLaunchBox { get; }
-        bool ShowInBigBox { get; }
-        bool AllowInBigBoxWhenLocked { get; }
-        void OnSelected();
-    }
-
     public static class PluginHelper
     {
         public static IDataManager DataManager { get; set; } = null!;
@@ -42,7 +32,6 @@ namespace Unbroken.LaunchBox.Plugins.Data
         IGame[] GetAllGames();
         IGame? GetGameById(string id);
         IEmulator[] GetAllEmulators();
-        IPlatform? GetPlatformByName(string name);
         IPlaylist[] GetAllPlaylists();
         void BackgroundReloadSave(Action changes);
     }
@@ -81,11 +70,6 @@ namespace Unbroken.LaunchBox.Plugins.Data
         string? Platform { get; set; }
         bool IsDefault { get; set; }
         bool? AutoExtract { get; set; }
-    }
-
-    public interface IPlatform
-    {
-        string? ScrapeAs { get; set; }
     }
 
     public interface IPlaylist

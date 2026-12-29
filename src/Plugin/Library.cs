@@ -4,7 +4,7 @@ using Unbroken.LaunchBox.Plugins.Data;
 namespace NoIntroRenamer.Plugin;
 
 /// <summary>A ROM to consider renaming, with what LaunchBox knows about it.</summary>
-public sealed record RomRequest(string Path, string Platform, EmulatorInfo Emulator, IReadOnlyCollection<string> OtherRoms);
+public sealed record RomRequest(string Title, string Path, EmulatorInfo Emulator, IReadOnlyCollection<string> OtherRoms);
 
 /// <summary>Reads ROM paths from LaunchBox's data and updates them. Use it on LaunchBox's UI thread.</summary>
 public sealed class Library
@@ -40,7 +40,7 @@ public sealed class Library
                     .Where(r => r.EmulatorId == rom.EmulatorId
                         || string.Equals(Path.GetDirectoryName(r.Path), folder, StringComparison.OrdinalIgnoreCase))
                     .Select(r => r.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                requests.TryAdd(rom.Path, new RomRequest(rom.Path, ListPlatform(game), Emulator(rom.EmulatorId, game.Platform), others));
+                requests.TryAdd(rom.Path, new RomRequest(game.Title, rom.Path, Emulator(rom.EmulatorId, game.Platform), others));
             }
         }
         return [.. requests.Values];
@@ -129,15 +129,6 @@ public sealed class Library
         var exe = string.IsNullOrWhiteSpace(emulator.ApplicationPath) ? null : FullPath(emulator.ApplicationPath);
         var extract = emulator.GetAllEmulatorPlatforms().FirstOrDefault(p => p.Platform == platform)?.AutoExtract;
         return new EmulatorInfo(exe, extract ?? emulator.AutoExtract);
-    }
-
-    // People can call a platform anything. "Scrape As" says which standard platform it really is.
-    private string ListPlatform(IGame game)
-    {
-        var name = game.Platform ?? "";
-        if (PlatformLists.For(name) is not null) return name;
-        var scrapeAs = _data.GetPlatformByName(name)?.ScrapeAs;
-        return string.IsNullOrEmpty(scrapeAs) ? name : scrapeAs;
     }
 
     private string FullPath(string stored) => Path.GetFullPath(stored, _launchBoxFolder);

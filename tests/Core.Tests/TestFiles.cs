@@ -7,8 +7,6 @@ namespace NoIntroRenamer.Core.Tests;
 /// <summary>A temporary folder with helpers for making ROMs, zips and No-Intro packs.</summary>
 public abstract class TestFiles : IDisposable
 {
-    protected const string Snes = "Super Nintendo Entertainment System";
-
     protected string Folder { get; } = Directory.CreateTempSubdirectory("nointro-tests-").FullName;
 
     public void Dispose()
@@ -17,14 +15,12 @@ public abstract class TestFiles : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    protected RomIdentifier Pack(string platform, params (string Name, byte[] Rom)[] games)
+    protected RomIdentifier Pack(params (string Name, byte[] Rom)[] games)
     {
         var xml = "<datafile>" + string.Concat(games.Select(g =>
             $"<game name=\"{g.Name.Replace("&", "&amp;")}\"><rom name=\"x\" size=\"{g.Rom.Length}\" sha1=\"{Convert.ToHexString(SHA1.HashData(g.Rom))}\"/></game>"))
             + "</datafile>";
-        var entries = PlatformLists.For(platform)!
-            .Select(list => ($"No-Intro/{list} (20261225-012559).dat", Encoding.UTF8.GetBytes(xml)));
-        return new RomIdentifier(new DatPack(Zip($"packs/{Guid.NewGuid()}.zip", [.. entries])));
+        return new RomIdentifier(DatPack.Load(Zip($"packs/{Guid.NewGuid()}.zip", ("No-Intro/List.dat", Encoding.UTF8.GetBytes(xml)))));
     }
 
     protected string Zip(string name, params (string Name, byte[] Contents)[] files)

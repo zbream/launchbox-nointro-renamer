@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Data;
 
@@ -9,16 +10,16 @@ public partial class RenameWindow : Window
 {
     private readonly Library _library;
     private readonly IReadOnlyList<RomRequest> _roms;
-    private readonly DatPack _pack;
+    private readonly string _lists;
     private readonly RenameLog _log;
     private readonly CancellationTokenSource _closing = new();
     private List<PlanRow> _rows = [];
     private bool _renaming;
 
-    public RenameWindow(Library library, IReadOnlyList<RomRequest> roms, DatPack pack, RenameLog log)
+    public RenameWindow(Library library, IReadOnlyList<RomRequest> roms, string lists, RenameLog log)
     {
         InitializeComponent();
-        (_library, _roms, _pack, _log) = (library, roms, pack, log);
+        (_library, _roms, _lists, _log) = (library, roms, lists, log);
         Loaded += async (_, _) => await CheckAsync();
     }
 
@@ -32,9 +33,10 @@ public partial class RenameWindow : Window
         var progress = new Progress<int>(done => Progress.Value = done);
         try
         {
-            var plans = await Task.Run(() => MakePlans(progress, _closing.Token));
-            _rows = [.. plans.OrderBy(p => p.Status switch { PlanStatus.Ready => 0, PlanStatus.CannotRename => 1, _ => 2 })
-                .Select(p => new PlanRow(p))];
+            var rows = await Task.Run(() => MakeRows(progress, _closing.Token));
+            _rows = [.. rows.OrderBy(r => r.Group)];
+            foreach (var group in _rows.GroupBy(r => r.Group)) _ = new RowSection(group.Key, [.. group]);
+            foreach (var row in _rows) row.PropertyChanged += (_, _) => UpdateRenameButton();
         }
         catch (OperationCanceledException) { return; }
         catch (Exception e)
@@ -44,29 +46,27 @@ public partial class RenameWindow : Window
         }
 
         var view = new ListCollectionView(_rows);
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PlanRow.Group)));
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PlanRow.Section)));
         Rows.ItemsSource = view;
         var ready = _rows.Count(r => r.CanSelect);
-        var noSaves = _rows.Count(r => r.Plan.Warnings.Contains(RenamePlanner.NoSavesWarning));
         Summary.Text = ready == 0 ? "None of these can be renamed. Nothing has changed."
-            : $"{ready} of {Games(_rows.Count)} can be renamed. Nothing changes until you press Rename."
-              + (noSaves > 0 ? $"\n⚠ No saves were found for {noSaves} of them. Check the notes below." : "");
-        RenameButton.IsEnabled = ready > 0;
+            : $"{ready} of {Games(_rows.Count)} can be renamed. Nothing changes until you press Rename.";
+        UpdateRenameButton();
         if (ready == 0) CloseButton.Content = "Close";
         Progress.Visibility = Visibility.Hidden;
         IsReady = true;
     }
 
-    private List<RenamePlan> MakePlans(IProgress<int> progress, CancellationToken cancel)
+    private List<PlanRow> MakeRows(IProgress<int> progress, CancellationToken cancel)
     {
-        var planner = new RenamePlanner(new RomIdentifier(_pack));
-        var plans = new List<RenamePlan>();
+        var planner = new RenamePlanner(new RomIdentifier(DatPack.Load(_lists, cancel)));
+        var rows = new List<PlanRow>();
         foreach (var rom in _roms)
         {
-            plans.Add(planner.Plan(rom.Path, rom.Platform, rom.Emulator, rom.OtherRoms, cancel));
-            progress.Report(plans.Count);
+            rows.Add(new PlanRow(rom.Title, planner.Plan(rom.Path, rom.Emulator, rom.OtherRoms, cancel)));
+            progress.Report(rows.Count);
         }
-        return plans;
+        return rows;
     }
 
     private async void OnRename(object sender, RoutedEventArgs e) => await RenameAsync();
@@ -76,7 +76,8 @@ public partial class RenameWindow : Window
         var chosen = _rows.Where(r => r.CanSelect && r.IsSelected).ToList();
         if (chosen.Count == 0 || _renaming) return;
         _renaming = true;
-        RenameButton.IsEnabled = CloseButton.IsEnabled = false;
+        UpdateRenameButton();
+        Rows.IsEnabled = CloseButton.IsEnabled = false;
         Progress.Visibility = Visibility.Visible;
         (Progress.Maximum, Progress.Value) = (chosen.Count, 0);
 
@@ -101,8 +102,9 @@ public partial class RenameWindow : Window
             : $"Renamed {renamed} of {Games(chosen.Count)}. See the notes below for the rest.";
         Progress.Visibility = Visibility.Hidden;
         CloseButton.Content = "Close";
-        CloseButton.IsEnabled = true;
+        Rows.IsEnabled = CloseButton.IsEnabled = true;
         _renaming = false;
+        UpdateRenameButton();
     }
 
     /// <returns>The old zip's path if it couldn't be deleted.</returns>
@@ -121,6 +123,21 @@ public partial class RenameWindow : Window
         {
             _log.Failed(plan, e);
             throw;
+        }
+    }
+
+    private void UpdateRenameButton() => RenameButton.IsEnabled = !_renaming && _rows.Any(r => r.CanSelect && r.IsSelected);
+
+    private void OnOpenFolder(object sender, RoutedEventArgs e)
+    {
+        var folder = ((FolderFiles)((FrameworkContentElement)sender).DataContext).Folder;
+        try
+        {
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception error)
+        {
+            MessageBox.Show(this, error.Message, Title, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

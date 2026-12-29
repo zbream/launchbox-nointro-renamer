@@ -8,6 +8,7 @@ public sealed class RenameTests : TestFiles
     private const string NewName = "Game, The (USA)";
     private static readonly byte[] Rom = Random(2048);
     private static readonly byte[] SaveData = [1, 2, 3];
+    private EmulatorInfo NoSaveFolders => new(At("no-emulator/emulator.exe"), ExtractsZips: false);
 
     // ---------- Renaming ----------
 
@@ -34,13 +35,64 @@ public sealed class RenameTests : TestFiles
         Assert.Equal([$"{NewName}.sfc"], FilesIn("roms"));
     }
 
+    // ---------- The zip is already correct, but the file inside isn't ----------
+
     [Fact]
     public void Renames_only_the_inside_when_the_zip_is_already_correct()
     {
-        Rename(MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom))));
+        var plan = MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)));
+        Assert.Equal(plan.RomPath, plan.NewRomPath);
+        Rename(plan);
+
         Assert.Equal([$"{NewName}.zip"], FilesIn("roms"));
-        Assert.Equal($"{NewName}.smc", ReadZip($"roms/{NewName}.zip").Name);
+        var (innerName, contents) = ReadZip($"roms/{NewName}.zip");
+        Assert.Equal($"{NewName}.smc", innerName);
+        Assert.Equal(Rom, contents);
     }
+
+    [Fact]
+    public void Correct_zip_renames_a_save_named_after_the_inside()
+    {
+        var emulator = Emulator("fceux.exe");
+        Save("emu/sav/Inside.sav", SaveData);
+        Rename(MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)), emulator));
+        Assert.Equal([$"{NewName}.sav"], FilesIn("emu/sav"));
+    }
+
+    [Fact]
+    public void Correct_zip_with_a_correct_save_has_no_warning()
+    {
+        var emulator = Emulator("snes9x.exe");
+        Save($"emu/Saves/{NewName}.srm", SaveData);
+        var plan = MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)), emulator);
+        Assert.Empty(plan.Warnings);
+        Rename(plan);
+        Assert.Equal(SaveData, File.ReadAllBytes(At($"emu/Saves/{NewName}.srm")));
+    }
+
+    [Fact]
+    public void Correct_zip_with_a_correct_save_leaves_an_older_save_alone()
+    {
+        var emulator = Emulator("snes9x.exe");
+        Save($"emu/Saves/{NewName}.srm", [1]);
+        Save("emu/Saves/Inside.srm", [2]);
+        var plan = MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)), emulator);
+        Assert.Contains("left alone", Assert.Single(plan.Warnings));
+        Rename(plan);
+        Assert.Equal(["Inside.srm", $"{NewName}.srm"], FilesIn("emu/Saves").Order(StringComparer.Ordinal).Reverse());
+        Assert.Equal([1], File.ReadAllBytes(At($"emu/Saves/{NewName}.srm")));
+    }
+
+    [Fact]
+    public void Correct_zip_is_put_back_when_not_committed()
+    {
+        var plan = MakePlan(Zip($"roms/{NewName}.zip", ("Inside.smc", Rom)));
+        var before = Snapshot();
+        using (RenameTransaction.Apply(plan)) Assert.NotEqual(before, Snapshot());
+        Assert.Equal(before, Snapshot());
+    }
+
+    // ---------- Other renames ----------
 
     [Fact]
     public void Renames_when_only_capital_letters_change()
@@ -54,6 +106,20 @@ public sealed class RenameTests : TestFiles
     {
         var plan = MakePlan(Zip($"roms/{NewName}.zip", ($"{NewName}.smc", Rom)));
         Assert.Equal(PlanStatus.AlreadyCorrect, plan.Status);
+        Assert.False(plan.HasSaves);
+    }
+
+    [Fact]
+    public void Lists_everything_checked_for_a_correct_game()
+    {
+        var emulator = Emulator("snes9x.exe");
+        var beside = Save($"roms/{NewName}.sav", SaveData);
+        var inEmulator = Save($"emu/Saves/{NewName}.srm", SaveData);
+        var plan = MakePlan(Zip($"roms/{NewName}.zip", ($"{NewName}.smc", Rom)), emulator);
+        Assert.Equal(PlanStatus.AlreadyCorrect, plan.Status);
+        Assert.Equal($"{NewName}.smc", plan.InnerName);
+        Assert.Equal([beside, inEmulator], plan.CorrectCompanions);
+        Assert.True(plan.HasSaves);
     }
 
     // ---------- Saves in the emulator's folder ----------
@@ -120,10 +186,26 @@ public sealed class RenameTests : TestFiles
     }
 
     [Fact]
-    public void Does_not_treat_another_rom_as_a_companion()
+    public void Renames_every_file_beside_the_rom_whatever_its_type()
     {
-        Save("roms/Old.sfc", [5]);
-        Assert.Empty(MakePlan(Zip("roms/Old.zip", ("Inside.smc", Rom))).Companions);
+        string[] endings = [".sav", ".pdf", ".sfc", ".unheard-of-save-type", ".state.auto"];
+        foreach (var ending in endings) Save($"roms/Old{ending}", SaveData);
+        Rename(MakePlan(Zip("roms/Old.zip", ("Inside.smc", Rom))));
+        Assert.Equal(endings.Append(".zip").Select(e => NewName + e).Order(StringComparer.Ordinal), FilesIn("roms"));
+    }
+
+    [Fact]
+    public void Leaves_another_library_game_with_the_same_name_alone()
+    {
+        var other = Save("roms/Old.sfc", [5]);
+        Assert.Empty(MakePlan(Zip("roms/Old.zip", ("Inside.smc", Rom)), others: [other]).Companions);
+    }
+
+    [Fact]
+    public void Leaves_games_without_an_emulator_alone()
+    {
+        var plan = MakePlan(Save("roms/setup.exe", Rom), new EmulatorInfo(null, false));
+        Assert.Equal(PlanStatus.CannotRename, plan.Status);
     }
 
     // ---------- Never overwriting ----------
@@ -144,10 +226,9 @@ public sealed class RenameTests : TestFiles
     [Fact]
     public void Refuses_the_second_of_two_copies_in_one_batch()
     {
-        var planner = new RenamePlanner(Pack(Snes, (NewName, Rom)));
-        var none = new EmulatorInfo(null, false);
-        Assert.Equal(PlanStatus.Ready, planner.Plan(Zip("roms/A.zip", ("a.smc", Rom)), Snes, none, []).Status);
-        Assert.Equal(PlanStatus.CannotRename, planner.Plan(Zip("roms/B.zip", ("b.smc", Rom)), Snes, none, []).Status);
+        var planner = new RenamePlanner(Pack((NewName, Rom)));
+        Assert.Equal(PlanStatus.Ready, planner.Plan(Zip("roms/A.zip", ("a.smc", Rom)), NoSaveFolders, []).Status);
+        Assert.Equal(PlanStatus.CannotRename, planner.Plan(Zip("roms/B.zip", ("b.smc", Rom)), NoSaveFolders, []).Status);
     }
 
     // ---------- Putting things back ----------
@@ -194,7 +275,7 @@ public sealed class RenameTests : TestFiles
     // ---------- Helpers ----------
 
     private RenamePlan MakePlan(string rom, EmulatorInfo? emulator = null, string[]? others = null) =>
-        new RenamePlanner(Pack(Snes, (NewName, Rom))).Plan(rom, Snes, emulator ?? new EmulatorInfo(null, false), others ?? []);
+        new RenamePlanner(Pack((NewName, Rom))).Plan(rom, emulator ?? NoSaveFolders, others ?? []);
 
     private RenamePlan PlanWithSave()
     {

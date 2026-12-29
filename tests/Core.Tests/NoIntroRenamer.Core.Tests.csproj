@@ -19,4 +19,5 @@
     <ProjectReference Include="..\..\src\Core\NoIntroRenamer.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup><None Include="../../data/no-intro.zip" Link="no-intro.zip" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

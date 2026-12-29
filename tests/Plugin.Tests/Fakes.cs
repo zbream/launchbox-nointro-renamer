@@ -6,7 +6,6 @@ internal sealed class FakeData : IDataManager
 {
     private readonly List<IGame> _games = [];
     public IEmulator[] Emulators { get; set; } = [];
-    public Dictionary<string, string> ScrapeAs { get; } = [];
     public FakePlaylist Playlist { get; } = new();
 
     public FakeGame Add(FakeGame game)
@@ -18,7 +17,6 @@ internal sealed class FakeData : IDataManager
     public IGame[] GetAllGames() => [.. _games];
     public IGame? GetGameById(string id) => _games.FirstOrDefault(g => g.Id == id);
     public IEmulator[] GetAllEmulators() => Emulators;
-    public IPlatform? GetPlatformByName(string name) => ScrapeAs.TryGetValue(name, out var real) ? new FakePlatform { ScrapeAs = real } : null;
     public IPlaylist[] GetAllPlaylists() => [Playlist];
 
     // LaunchBox 14.1 really does run the callback twice.
@@ -65,11 +63,6 @@ internal sealed class FakeEmulatorPlatform : IEmulatorPlatform
     public string? Platform { get; set; }
     public bool IsDefault { get; set; }
     public bool? AutoExtract { get; set; }
-}
-
-internal sealed class FakePlatform : IPlatform
-{
-    public string? ScrapeAs { get; set; }
 }
 
 internal sealed class FakePlaylist : IPlaylist

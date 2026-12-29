@@ -7,10 +7,15 @@ dotnet.isolated = true # give this project its own SDK instead of sharing one fo
 [tools]
 dotnet = "10.0.405" # LaunchBox 14.1 runs on .NET 10, so stay on 10.x
 
+# "mise exec" makes sure these use the .NET above, even when Program Files has another one
 [tasks.test]
 description = "Run all tests"
-run = "dotnet test -c Release"
+run = "mise exec -- dotnet test -c Release"
+
+[tasks.update-lists]
+description = "Update the shipped lists from a downloaded No-Intro daily pack: mise run update-lists <pack.zip>"
+run = "mise exec -- dotnet run --project tools/UpdateLists --"
 
 [tasks.package]
 description = "Build artifacts/NoIntroRenamer.zip, ready to extract into LaunchBox's Plugins folder"
-run = "dotnet build src/Plugin -c Release -t:Package"
+run = "mise exec -- dotnet build src/Plugin -c Release -t:Package"

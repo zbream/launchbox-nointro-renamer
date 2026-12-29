@@ -14,35 +14,38 @@ public sealed record RenamePlan(string RomPath, PlanStatus Status, string Messag
 {
     public string NewRomPath { get; init; } = RomPath;
 
+    /// <summary>The name of the file inside the zip, if the ROM is one.</summary>
+    public string? InnerName { get; init; }
+
     /// <summary>The new name for the file inside the zip, or null when it needs no change.</summary>
     public string? NewInnerName { get; init; }
 
     public IReadOnlyList<FileMove> Companions { get; init; } = [];
+
+    /// <summary>Saves and other files that belong to the ROM and already have the right name.</summary>
+    public IReadOnlyList<string> CorrectCompanions { get; init; } = [];
+
+    /// <summary>Whether any save was found, or null when the emulator doesn't name them after the file.</summary>
+    public bool? HasSaves { get; init; }
 
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
 public sealed class RenamePlanner(RomIdentifier identifier)
 {
-    public const string NoSavesWarning =
-        "No matching saves were found, so none will be renamed. If this game has saves, you may need to find and rename them yourself.";
-
-    // A file like this beside the ROM is another copy of a game, not something that belongs to it.
-    private static readonly HashSet<string> RomTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".zip", ".7z", ".rar", ".nes", ".fds", ".unf", ".sfc", ".smc", ".z64", ".n64", ".v64", ".gb", ".gbc", ".gba", ".nds",
-        ".3ds", ".cia", ".vb", ".min", ".md", ".gen", ".smd", ".sms", ".gg", ".32x", ".sg", ".sc", ".a26", ".a52", ".a78",
-        ".lnx", ".pce", ".sgx", ".ngp", ".ngc", ".ws", ".wsc", ".col", ".int", ".vec", ".bin", ".rom", ".iso", ".chd", ".cue",
-    };
+    public const string NoSavesWarning = "No matching saves found. You may need to rename them yourself.";
 
     // Paths that earlier games in this batch will use, so two copies of a game can't both take the name.
     private readonly HashSet<string> _taken = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="otherRoms">Other ROMs in the library that share this ROM's folder or emulator.</param>
     public RenamePlan Plan(
-        string romPath, string platform, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms, CancellationToken cancel = default)
+        string romPath, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms, CancellationToken cancel = default)
     {
-        var found = identifier.Identify(romPath, platform, cancel);
+        // The lists include program files for PC games, which must keep their names to work.
+        if (emulator.ExePath is null) return new(romPath, PlanStatus.CannotRename, "This game doesn't use an emulator.");
+
+        var found = identifier.Identify(romPath, cancel);
         if (found.Status != IdentifyStatus.Matched) return new(romPath, PlanStatus.CannotRename, Explain(found));
 
         var name = found.Names[0];
@@ -53,10 +56,18 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         var newRomPath = Path.Combine(folder, name + Path.GetExtension(romPath));
         var newInnerName = found.InnerName is null ? null : name + Path.GetExtension(found.InnerName);
         if (newInnerName == found.InnerName) newInnerName = null;
-        if (newRomPath == romPath && newInnerName is null) return new(romPath, PlanStatus.AlreadyCorrect, "Already has its No-Intro name.");
 
         var warnings = new List<string>();
-        var companions = FindCompanions(romPath, found.InnerName, name, emulator, otherRoms, warnings);
+        var (companions, correct) = FindCompanions(romPath, found.InnerName, name, emulator, otherRoms, warnings);
+        bool? hasSaves = emulator.Naming == SaveNaming.NotFileName ? null : companions.Select(c => c.From).Concat(correct).Any(SaveFiles.IsSave);
+
+        if (newRomPath == romPath && newInnerName is null)
+        {
+            return new(romPath, PlanStatus.AlreadyCorrect, "Already has its standard name.")
+            {
+                InnerName = found.InnerName, CorrectCompanions = correct, HasSaves = hasSaves,
+            };
+        }
 
         var moves = companions.Prepend(new FileMove(romPath, newRomPath)).ToList();
         foreach (var move in moves)
@@ -67,18 +78,16 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         }
         _taken.UnionWith(moves.Select(m => m.To));
 
-        if (emulator.Naming == SaveNaming.NotFileName)
-            warnings.Add("This emulator doesn't name saves after the file, so its saves aren't affected.");
-        else if (!companions.Any(c => SaveFiles.IsSave(c.From)))
-            warnings.Add(NoSavesWarning);
+        if (hasSaves == false) warnings.Add(NoSavesWarning);
 
         return new(romPath, PlanStatus.Ready, "Can be renamed.")
         {
-            NewRomPath = newRomPath, NewInnerName = newInnerName, Companions = companions, Warnings = warnings,
+            NewRomPath = newRomPath, InnerName = found.InnerName, NewInnerName = newInnerName, Companions = companions,
+            CorrectCompanions = correct, HasSaves = hasSaves, Warnings = warnings,
         };
     }
 
-    private static List<FileMove> FindCompanions(
+    private static (List<FileMove> Moves, List<string> Correct) FindCompanions(
         string romPath, string? innerName, string newName, EmulatorInfo emulator, IReadOnlyCollection<string> otherRoms, List<string> warnings)
     {
         var romName = Path.GetFileNameWithoutExtension(romPath);
@@ -90,12 +99,13 @@ public sealed class RenamePlanner(RomIdentifier identifier)
         var roms = otherRoms.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var otherNames = otherRoms.Select(r => Path.GetFileNameWithoutExtension(r)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = Directory.EnumerateFiles(Path.GetDirectoryName(romPath)!)
-            .Where(f => !f.Equals(romPath, StringComparison.OrdinalIgnoreCase) && !roms.Contains(f) && !RomTypes.Contains(Path.GetExtension(f)));
+            .Where(f => !f.Equals(romPath, StringComparison.OrdinalIgnoreCase) && !roms.Contains(f));
         if (emulator.Naming != SaveNaming.NotFileName) files = files.Concat(SaveFiles.InEmulatorFolder(emulator.ExePath));
         var candidates = files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         var moves = new List<FileMove>();
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var correct = new List<string>();
         foreach (var oldName in oldNames)
         {
             foreach (var file in candidates)
@@ -103,24 +113,25 @@ public sealed class RenamePlanner(RomIdentifier identifier)
                 if (SaveFiles.Ending(file, oldName) is not { } ending) continue;
                 if (moves.Any(m => m.From == file)) continue;
                 var target = Path.Combine(Path.GetDirectoryName(file)!, newName + ending);
-                if (target == file) continue;
-                if (otherNames.Contains(oldName))
+                if (target == file)
+                {
+                    if (targets.Add(target)) correct.Add(file);
+                }
+                else if (otherNames.Contains(oldName))
                     warnings.Add($"\"{Path.GetFileName(file)}\" may belong to another game with the same name, so it will be left alone.");
                 else if (targets.Add(target))
                     moves.Add(new FileMove(file, target));
                 else
-                    warnings.Add($"\"{Path.GetFileName(file)}\" will be left alone: another save is taking its new name.");
+                    warnings.Add($"\"{Path.GetFileName(file)}\" will be left alone: another save uses its new name.");
             }
         }
-        return moves;
+        return (moves, correct);
     }
 
     private static string Explain(IdentifyResult result) => result.Status switch
     {
-        IdentifyStatus.NotRecognised => "Not in the No-Intro list. It may be a hack or a modified copy.",
-        IdentifyStatus.Ambiguous => $"The list has more than one name for it: {string.Join(", ", result.Names)}.",
-        IdentifyStatus.UnknownPlatform => "No No-Intro list is set up for this platform.",
-        IdentifyStatus.Disc => "Disc games aren't supported.",
+        IdentifyStatus.NotRecognised => "Not a known release. It may be a disc game, a hack or a modified copy.",
+        IdentifyStatus.Ambiguous => $"It has more than one standard name: {string.Join(", ", result.Names)}.",
         IdentifyStatus.UnsupportedArchive => "Only .zip archives are supported.",
         IdentifyStatus.NotOneFileInArchive => "The zip must contain exactly one file.",
         IdentifyStatus.MissingFile => "The file doesn't exist.",

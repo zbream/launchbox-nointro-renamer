@@ -43,21 +43,20 @@ public class LibraryTests
     }
 
     [Fact]
-    public void Finds_each_rom_once_with_its_emulator_and_platform()
+    public void Finds_each_rom_once_with_its_emulator()
     {
         _data.Emulators = [new FakeEmulator("emu") { ApplicationPath = @"..\Emu\x.exe", Platforms = [new FakeEmulatorPlatform { Platform = "My SNES", IsDefault = true, AutoExtract = true }] }];
-        _data.ScrapeAs["My SNES"] = "Super Nintendo Entertainment System";
         var game = _data.Add(new FakeGame("1")
         {
-            Platform = "My SNES", ApplicationPath = @"Games\A.zip",
+            Title = "A Game", Platform = "My SNES", ApplicationPath = @"Games\A.zip",
             Apps = [new FakeApp("same") { ApplicationPath = @"Games\A.zip", UseEmulator = true }, new FakeApp("guide") { ApplicationPath = @"Games\A.pdf" }],
         });
         _data.Add(new FakeGame("2") { Platform = "My SNES", ApplicationPath = @"Games\B.zip" });
 
         var rom = Assert.Single(new Library(_data, Root).RomsOf([game]));
 
+        Assert.Equal("A Game", rom.Title);
         Assert.Equal(@"C:\LB\Games\A.zip", rom.Path);
-        Assert.Equal("Super Nintendo Entertainment System", rom.Platform);
         Assert.Equal(new EmulatorInfo(@"C:\Emu\x.exe", true), rom.Emulator);
         Assert.Equal([@"C:\LB\Games\B.zip"], rom.OtherRoms);
     }

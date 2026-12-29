@@ -66,10 +66,11 @@ public static partial class SaveFiles
         return EndingPattern().IsMatch(ending) ? ending : null;
     }
 
+    /// <summary>Only decides whether to warn that no saves were found. Files of every type are renamed.</summary>
     public static bool IsSave(string file) => SavePattern().IsMatch(Path.GetFileName(file));
 
     // One or two extensions (".state.auto"), or VisualBoyAdvance's numbered states ("Game1.sgm").
-    [GeneratedRegex(@"^((\.[a-z0-9_-]{1,10}){1,2}|\d{1,2}\.sgm)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^((\.[^.\s]+){1,2}|\d{1,2}\.sgm)$", RegexOptions.IgnoreCase)]
     private static partial Regex EndingPattern();
 
     [GeneratedRegex(@"\.(sav|srm|sgm|dsv|ds\d|dst|eep|sra|fla|mpk|rtc|sa1|state\d*|state\.auto|fc[0-9s]|st\d|gs\d|\d{3})$", RegexOptions.IgnoreCase)]

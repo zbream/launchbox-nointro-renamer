@@ -8,6 +8,7 @@
   <ItemGroup>
     <Using Include="System.IO" />
     <InternalsVisibleTo Include="NoIntroRenamer.Plugin.Tests" />
+    <None Include="../../data/no-intro.zip" Link="no-intro.zip" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Core/NoIntroRenamer.Core.csproj" />
     <ProjectReference Include="../LaunchBoxSdkStub/LaunchBoxSdkStub.csproj" Private="false" ExcludeAssets="runtime" />
   </ItemGroup>
@@ -19,7 +20,7 @@
       <StagingFolder>$(ArtifactsFolder)staging/</StagingFolder>
     </PropertyGroup>
     <ItemGroup>
-      <PluginFile Include="$(OutDir)NoIntroRenamer.dll;$(OutDir)NoIntroRenamer.Core.dll;$(OutDir)NoIntroRenamer.deps.json" />
+      <PluginFile Include="$(OutDir)NoIntroRenamer.dll;$(OutDir)NoIntroRenamer.Core.dll;$(OutDir)NoIntroRenamer.deps.json;$(OutDir)no-intro.zip" />
     </ItemGroup>
     <RemoveDir Directories="$(StagingFolder)" />
     <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(StagingFolder)NoIntroRenamer" />
